@@ -106,7 +106,15 @@ try {
     $app = Start-Process -FilePath $exe -PassThru
     $deadline = (Get-Date).AddSeconds(90)
     while ($true) {
-        if ($app.HasExited) { Fail "InterlinedList exited early with code $($app.ExitCode)" }
+        if ($app.HasExited) {
+            # Show why: the app's own log, then .NET Runtime / Application Error events.
+            $logDir = Join-Path $env:LOCALAPPDATA 'InterlinedList\logs'
+            if (Test-Path $logDir) { Get-ChildItem $logDir -Filter *.log | ForEach-Object { Write-Host "── $($_.Name)"; Get-Content $_.FullName -Tail 80 } }
+            Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = (Get-Date).AddMinutes(-5) } -ErrorAction SilentlyContinue |
+                Where-Object { $_.ProviderName -in '.NET Runtime', 'Application Error', 'Windows Error Reporting' } |
+                Select-Object -First 6 | ForEach-Object { Write-Host "── $($_.ProviderName) $($_.TimeCreated)"; Write-Host $_.Message }
+            Fail "InterlinedList exited early with code $($app.ExitCode)"
+        }
         $app.Refresh()
         if ($app.MainWindowTitle -eq 'InterlinedList') { break }
         if ((Get-Date) -gt $deadline) { Fail 'The InterlinedList window did not appear within 90 seconds' }
