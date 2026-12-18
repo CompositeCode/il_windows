@@ -330,6 +330,11 @@ public static class CoreEndpoints
         {
             var u = ctx.User(host);
             var body = await FakeHttp.BodyAsync(ctx);
+            // locale, timezone and theme are SubstratalApps account settings (D-77): refused, nothing saved.
+            var owned = body.EnumerateObject().Select(p => p.Name).Where(n => n is "locale" or "timezone" or "theme").ToList();
+            if (owned.Count > 0)
+                throw new FakeHttpException(422, "platform_owned", "Change language, time zone and theme in your SubstratalApps account.",
+                    new { fields = owned.ToDictionary(n => n, _ => "platform_owned") });
             foreach (var p in body.EnumerateObject())
             {
                 object? value = p.Value.ValueKind switch
@@ -341,7 +346,6 @@ public static class CoreEndpoints
                     JsonValueKind.Number => p.Value.GetInt64(),
                     _ => p.Value.Clone(),
                 };
-                if (p.Name is "locale" or "timezone" or "theme") { u.GlobalSettings[p.Name] = value; continue; }
                 if (p.Name == "is_private") { u.IsPrivate = value is true; continue; }
                 if (p.Name == "message_soft_limit" && value is long l && (l < 100 || l > 5000))
                     throw FakeHttp.Validation("message_soft_limit", "Use 100 to 5,000.");
@@ -353,7 +357,10 @@ public static class CoreEndpoints
         {
             var u = ctx.Writer(host);
             var body = await FakeHttp.BodyAsync(ctx);
-            if (body.Str("display_name") is { } dn) u.DisplayName = dn;
+            // The display name belongs to the SubstratalApps account (D-77).
+            if (body.Has("display_name"))
+                throw new FakeHttpException(422, "platform_owned", "Change your display name in your SubstratalApps account.",
+                    new { fields = new Dictionary<string, string> { ["display_name"] = "platform_owned" } });
             if (body.Has("bio"))
             {
                 var bio = body.Str("bio");

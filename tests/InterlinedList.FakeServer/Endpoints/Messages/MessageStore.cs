@@ -67,7 +67,6 @@ public sealed class MessageStore
     public List<(string UserId, string MessageId, DateTimeOffset At)> Bookmarks { get; } = new();
     public Dictionary<(string UserId, string MessageId), (string ReportId, string Reason, string? Detail)> Reports { get; } = new();
     public Dictionary<string, List<(string Tag, DateTimeOffset At)>> TagFollows { get; } = new();
-    public Dictionary<string, List<Integration>> Integrations { get; } = new();
     public List<FakeSyndicationJob> Jobs { get; } = new();
     public Dictionary<string, LinkPreview> LinkPreviews { get; } = new();
 
@@ -114,18 +113,17 @@ public sealed class MessageStore
             IsDefault = isDefault,
             CreatedAt = DateTimeOffset.UtcNow.ToString("O"),
         };
-        lock (Gate)
-        {
-            if (!Integrations.TryGetValue(user.Id, out var list)) Integrations[user.Id] = list = new();
-            list.Add(integration);
-        }
+        Accounts.AddIntegration(user.Id, integration);
         return integration;
     }
 
-    public List<Integration> IntegrationsOf(string userId)
-    {
-        lock (Gate) return Integrations.TryGetValue(userId, out var list) ? list.ToList() : new();
-    }
+    public List<Integration> IntegrationsOf(string userId) => Accounts.IntegrationsOf(userId);
+
+    /// <summary>Where connected accounts live (the Settings store); set when the endpoints are mapped.</summary>
+    public AccountSettings.SettingsStore? IntegrationStore { get; set; }
+
+    private AccountSettings.SettingsStore Accounts =>
+        IntegrationStore ?? throw new InvalidOperationException("MessagesEndpoints.Map links the integration store at startup.");
 
     // ── Visibility ──
 
