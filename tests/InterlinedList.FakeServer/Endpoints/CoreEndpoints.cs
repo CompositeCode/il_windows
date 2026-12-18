@@ -44,6 +44,8 @@ public static class CoreEndpoints
         Id = u.Id,
         Handle = u.Handle ?? "",
         DisplayName = u.DisplayName,
+        AvatarUrl = u.AvatarUrl,
+        HeaderUrl = u.HeaderUrl,
         Bio = u.Bio,
         Pronouns = u.Pronouns,
         LocationLabel = u.Location,
@@ -357,6 +359,14 @@ public static class CoreEndpoints
                 var bio = body.Str("bio");
                 if (bio?.Length > 500) throw FakeHttp.Validation("bio", "Up to 500 characters.");
                 u.Bio = bio;
+            }
+            if (body.Has("header_media_id"))
+            {
+                var headerId = body.Str("header_media_id");
+                if (headerId is null) u.HeaderUrl = null;
+                else if (state.Store<MediaStore>().Items.TryGetValue(headerId, out var header) && header.Media.Status == "ready")
+                    u.HeaderUrl = header.Media.Url;
+                else throw FakeHttp.Validation("header_media_id", "Upload the header first.");
             }
             if (body.Has("pronouns")) u.Pronouns = body.Str("pronouns");
             if (body.Has("location_label")) u.Location = body.Str("location_label");

@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="InterlinedList.App.Views.SettingsSections.DeveloperSection"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:acs="using:InterlinedList.Presentation.AccountSettings">
+    <ScrollViewer>
+        <StackPanel Margin="{StaticResource PageMargin}" MaxWidth="{StaticResource ReadingWidth}" HorizontalAlignment="Left" Spacing="16">
+            <TextBlock Text="Developer" Style="{StaticResource SubtitleTextBlockStyle}" />
+
+            <InfoBar IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}" Severity="Error" IsClosable="False"
+                     Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" AutomationProperties.AutomationId="DeveloperError" />
+            <InfoBar IsOpen="{x:Bind ViewModel.SavedText, Mode=OneWay, Converter={StaticResource NullToBool}}" Severity="Success"
+                     Message="{x:Bind ViewModel.SavedText, Mode=OneWay}" AutomationProperties.AutomationId="DeveloperSaved" />
+            <InfoBar IsOpen="True" IsClosable="False" Severity="Informational" Message="{x:Bind ViewModel.TwoFactorNoteText}" />
+            <HyperlinkButton Content="API reference" Command="{x:Bind ViewModel.OpenApiReferenceCommand}" Padding="0" />
+
+            <!-- Tokens -->
+            <StackPanel Spacing="8">
+                <TextBlock Text="Personal access tokens" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <ListView ItemsSource="{x:Bind ViewModel.Tokens}" SelectionMode="None" AutomationProperties.AutomationId="Tokens">
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="acs:TokenItem">
+                            <Grid ColumnSpacing="8" Padding="0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="{x:Bind Name}" FontWeight="SemiBold" />
+                                    <TextBlock Text="{x:Bind Scopes}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
+                                    <TextBlock Text="{x:Bind Detail}" Style="{StaticResource CaptionTextBlockStyle}" />
+                                </StackPanel>
+                                <Button Grid.Column="1" Content="Revoke" Click="OnRevokeToken" IsEnabled="{x:Bind CanRevoke}" VerticalAlignment="Center" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+                <Button Content="Create token…" Click="OnCreateToken" AutomationProperties.AutomationId="CreateToken" />
+            </StackPanel>
+
+            <!-- Webhooks -->
+            <StackPanel Spacing="8">
+                <TextBlock Text="Webhooks" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <ListView x:Name="WebhookList" ItemsSource="{x:Bind ViewModel.Webhooks}" SelectionMode="Single" SelectionChanged="OnWebhookSelected"
+                          AutomationProperties.AutomationId="Webhooks">
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="acs:WebhookItem">
+                            <StackPanel Padding="0,6">
+                                <TextBlock Text="{x:Bind Url}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{x:Bind StatusText}" Style="{StaticResource CaptionTextBlockStyle}" />
+                                <TextBlock Text="{x:Bind Events}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+                <Button Content="Add webhook…" Click="OnCreateWebhook" AutomationProperties.AutomationId="CreateWebhook" />
+
+                <StackPanel x:Name="WebhookEditor" Spacing="8" Padding="16" CornerRadius="8" Visibility="Collapsed"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+                    <TextBox Header="Address (https://)" Text="{x:Bind ViewModel.EditWebhookUrl, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             InputScope="Url" AutomationProperties.AutomationId="EditWebhookUrl" />
+                    <TextBlock Text="Events" Style="{StaticResource CaptionTextBlockStyle}" />
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.EditWebhookEvents}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="acs:OptionItem">
+                                <CheckBox Content="{x:Bind Value}" IsChecked="{x:Bind IsSelected, Mode=TwoWay}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="Save" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind ViewModel.SaveWebhookCommand}"
+                                AutomationProperties.AutomationId="SaveWebhook" />
+                        <Button Content="Pause / resume" Click="OnToggleWebhook" AutomationProperties.AutomationId="ToggleWebhook" />
+                        <Button Content="Send test" Command="{x:Bind ViewModel.SendTestCommand}" AutomationProperties.AutomationId="SendTest" />
+                        <Button Content="Rotate secret" Command="{x:Bind ViewModel.RotateSecretCommand}" AutomationProperties.AutomationId="RotateSecret" />
+                        <Button Content="Delete" Click="OnDeleteWebhook" AutomationProperties.AutomationId="DeleteWebhook" />
+                    </StackPanel>
+                    <TextBlock Text="Deliveries (last 30 days)" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <ListView ItemsSource="{x:Bind ViewModel.Deliveries}" SelectionMode="None" MaxHeight="280" AutomationProperties.AutomationId="Deliveries">
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="acs:DeliveryItem">
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{x:Bind Text}" VerticalAlignment="Center" />
+                                    <Button Grid.Column="1" Content="Redeliver" Click="OnRedeliver" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                </StackPanel>
+            </StackPanel>
+
+            <!-- Usage -->
+            <StackPanel Spacing="8">
+                <TextBlock Text="Usage (last 30 days)" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <RadioButtons x:Name="UsageGroupRadios" MaxColumns="2" AutomationProperties.AutomationId="UsageGroupBy" />
+                <ListView ItemsSource="{x:Bind ViewModel.UsageRows}" SelectionMode="None" AutomationProperties.AutomationId="UsageRows">
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="acs:UsageRow">
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{x:Bind Label}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="1" Text="{x:Bind Summary}" Style="{StaticResource CaptionTextBlockStyle}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+                <TextBlock Text="{x:Bind ViewModel.UsageSummary, Mode=OneWay}" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" />
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
