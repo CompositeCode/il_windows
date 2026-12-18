@@ -89,7 +89,12 @@ Assert-True ((Get-ItemProperty $classesKey).PSObject.Properties.Name -contains '
 $arp = Get-ArpEntry
 Assert-True ($null -ne $arp) 'an Apps & Features entry exists'
 Assert-True ($arp.Publisher -eq 'CompositeCode') 'the publisher is CompositeCode'
-Assert-True ($arp.PSObject.Properties.Name -contains 'DisplayIcon') 'the entry has an icon'
+# Windows Installer keeps ARPPRODUCTICON as ProductIcon in its product registration, and only
+# some versions mirror it to DisplayIcon in the Uninstall key, so accept either.
+$productIcon = Get-ChildItem 'HKLM:\Software\Classes\Installer\Products', 'HKCU:\Software\Microsoft\Installer\Products' -ErrorAction SilentlyContinue |
+    ForEach-Object { Get-ItemProperty $_.PSPath } |
+    Where-Object { $_.ProductName -eq 'InterlinedList' -and $_.ProductIcon } | Select-Object -First 1
+Assert-True (($arp.PSObject.Properties.Name -contains 'DisplayIcon') -or ($null -ne $productIcon)) 'the entry has an icon'
 Assert-True ($arp.HelpLink -eq 'https://interlinedlist.com/help') 'the entry has a help link'
 EndStep
 
