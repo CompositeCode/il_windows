@@ -18,7 +18,7 @@ public static class Program
         WinRT.ComWrappersSupport.InitializeComWrappers();
         if (RedirectedToRunningInstance()) return 0;
 
-        Application.Start(_ =>
+        Application.Start(callbackParams =>
         {
             var context = new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread());
             SynchronizationContext.SetSynchronizationContext(context);

@@ -7,8 +7,8 @@ public sealed class ApiOptions
 
     public string UserAgent { get; set; } = "InterlinedList-Windows/0.1.0";
 
-    /// <summary><c>desktop</c> until the API adds <c>windows</c> (gaps.md G15).</summary>
-    public string ClientKind { get; set; } = "desktop";
+    /// <summary>Labels this device's sessions as Windows (<c>client_kind</c> gained <c>windows</c>, #556).</summary>
+    public string ClientKind { get; set; } = "windows";
 
     public string DeviceLabel { get; set; } = $"{Environment.MachineName} (Windows)";
 

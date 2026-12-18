@@ -15,7 +15,7 @@ public sealed class PowerAndNetworkWatcher(AppSession session)
         NetworkInformation.NetworkStatusChanged += _ => session.Realtime?.ForceReconnect();
         PowerManager.SystemSuspendStatusChanged += (_, _) =>
         {
-            if (PowerManager.SystemSuspendStatus == SystemSuspendStatus.Resumed)
+            if (PowerManager.SystemSuspendStatus is SystemSuspendStatus.AutoResume or SystemSuspendStatus.ManualResume)
                 session.Realtime?.ForceReconnect();
         };
     }
