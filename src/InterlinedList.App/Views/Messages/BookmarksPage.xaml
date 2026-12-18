@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<local:BookmarksPageBase
+    x:Class="InterlinedList.App.Views.Messages.BookmarksPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:InterlinedList.App.Views.Messages"
+    xmlns:vm="using:InterlinedList.Presentation.Messages">
+
+    <Grid MaxWidth="{StaticResource ReadingWidth}" Margin="{StaticResource PageMargin}" RowSpacing="8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <TextBlock Text="Bookmarks" Style="{StaticResource TitleTextBlockStyle}" />
+        <InfoBar Grid.Row="1" IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}" Severity="Error" IsClosable="False"
+                 Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" />
+        <Grid Grid.Row="2">
+            <ListView ItemsSource="{x:Bind ViewModel.Items}" SelectionMode="None" AutomationProperties.AutomationId="BookmarksList">
+                <ListView.ItemContainerStyle>
+                    <Style TargetType="ListViewItem">
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        <Setter Property="Padding" Value="0" />
+                    </Style>
+                </ListView.ItemContainerStyle>
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="vm:MessageItemViewModel">
+                        <local:MessageCard Item="{x:Bind}" />
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+                <ListView.Footer>
+                    <Button HorizontalAlignment="Center" Margin="12" Content="Load more" Command="{x:Bind ViewModel.LoadMoreCommand}"
+                            Visibility="{x:Bind local:MessageViews.Show(ViewModel.HasMore), Mode=OneWay}" />
+                </ListView.Footer>
+            </ListView>
+            <TextBlock Text="No bookmarks yet. Use the star on a message to keep it here." HorizontalAlignment="Center" VerticalAlignment="Center"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                       Visibility="{x:Bind local:MessageViews.Show(ViewModel.IsEmpty), Mode=OneWay}" />
+        </Grid>
+    </Grid>
+</local:BookmarksPageBase>

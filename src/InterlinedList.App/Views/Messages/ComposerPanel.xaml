@@ -1,0 +1,198 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="InterlinedList.App.Views.Messages.ComposerPanel"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:InterlinedList.App.Views.Messages"
+    xmlns:vm="using:InterlinedList.Presentation.Messages"
+    xmlns:models="using:InterlinedList.Core.Models"
+    AllowDrop="True"
+    DragOver="OnDragOver"
+    Drop="OnDrop">
+
+    <UserControl.KeyboardAccelerators>
+        <KeyboardAccelerator Key="Enter" Modifiers="Control" Invoked="OnPostAccelerator" />
+    </UserControl.KeyboardAccelerators>
+
+    <StackPanel Spacing="8" Padding="12" CornerRadius="8"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+
+        <!-- Capability gating: visible but disabled with the reason (spec §5.3) -->
+        <InfoBar IsOpen="{x:Bind local:MessageViews.HasText(Composer.GateMessage), Mode=OneWay}" IsClosable="False" Severity="Warning"
+                 Message="{x:Bind Composer.GateMessage, Mode=OneWay}" AutomationProperties.AutomationId="ComposerGate" />
+
+        <TextBlock Text="{x:Bind Composer.ContextText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
+                   Visibility="{x:Bind local:MessageViews.ShowText(Composer.ContextText), Mode=OneWay}" />
+
+        <TextBox x:Name="Editor"
+                 Text="{x:Bind Composer.Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                 PlaceholderText="What's happening?"
+                 AcceptsReturn="True" TextWrapping="Wrap" MinHeight="96" MaxHeight="360"
+                 ScrollViewer.VerticalScrollBarVisibility="Auto"
+                 SelectionChanged="OnEditorSelectionChanged"
+                 Paste="OnEditorPaste"
+                 AutomationProperties.Name="Message"
+                 AutomationProperties.AutomationId="ComposerText" />
+
+        <!-- # and @ autocomplete -->
+        <ListView x:Name="TagSuggestionList" ItemsSource="{x:Bind Composer.TagSuggestions}" MaxHeight="200"
+                  SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnTagSuggestionClick" Visibility="Collapsed">
+            <ListView.ItemTemplate>
+                <DataTemplate x:DataType="models:TagSuggestion">
+                    <TextBlock>
+                        <Run Text="#" /><Run Text="{x:Bind Display}" />
+                    </TextBlock>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+        <ListView x:Name="PeopleSuggestionList" ItemsSource="{x:Bind Composer.PeopleSuggestions}" MaxHeight="200"
+                  SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnPersonSuggestionClick" Visibility="Collapsed">
+            <ListView.ItemTemplate>
+                <DataTemplate x:DataType="models:UserMini">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="{x:Bind DisplayName}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}"><Run Text="@" /><Run Text="{x:Bind Handle}" /></TextBlock>
+                    </StackPanel>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+
+        <!-- Media strip -->
+        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" HorizontalScrollMode="Enabled"
+                      Visibility="{x:Bind local:MessageViews.Show(Composer.HasMedia), Mode=OneWay}">
+            <ItemsControl ItemsSource="{x:Bind Composer.MediaItems}" AutomationProperties.AutomationId="ComposerMedia">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal" Spacing="8" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ComposerMediaItem">
+                        <StackPanel Width="180" Spacing="4">
+                            <Grid Height="110" CornerRadius="6" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+                                <Image Source="{x:Bind local:MessageViews.Image(Url), Mode=OneWay}" Stretch="UniformToFill" />
+                                <FontIcon Glyph="&#xE768;" FontSize="28" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          Visibility="{x:Bind local:MessageViews.Show(IsVideo)}" />
+                                <Button HorizontalAlignment="Right" VerticalAlignment="Top" Margin="4" Padding="4"
+                                        Tag="{x:Bind}" Click="OnRemoveMediaClick" ToolTipService.ToolTip="Remove"
+                                        AutomationProperties.Name="Remove attachment">
+                                    <FontIcon Glyph="&#xE711;" FontSize="12" />
+                                </Button>
+                                <ProgressBar VerticalAlignment="Bottom" Margin="6" Maximum="100"
+                                             Value="{x:Bind local:MessageViews.Percent(Progress), Mode=OneWay}"
+                                             Visibility="{x:Bind local:MessageViews.Show(IsUploading), Mode=OneWay}" />
+                            </Grid>
+                            <TextBlock Text="{x:Bind Name}" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis" />
+                            <TextBox Text="{x:Bind AltText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="Alt text"
+                                     TextWrapping="Wrap" MaxLength="1500" AutomationProperties.Name="Alt text"
+                                     ToolTipService.ToolTip="Describe this for people who can't see it" />
+                            <TextBlock Text="{x:Bind Error, Mode=OneWay}" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
+                                       Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                       Visibility="{x:Bind local:MessageViews.ShowText(Error), Mode=OneWay}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
+        <!-- Link preview -->
+        <Grid ColumnSpacing="8" Padding="8" CornerRadius="6" BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+              Visibility="{x:Bind local:MessageViews.ShowObject(Composer.LinkPreview), Mode=OneWay}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Spacing="2">
+                <TextBlock Text="{x:Bind Composer.LinkPreview.Host, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" />
+                <TextBlock Text="{x:Bind Composer.LinkPreview.DisplayTitle, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock Text="{x:Bind Composer.LinkPreview.Description, Mode=OneWay}" TextWrapping="Wrap" MaxLines="2" />
+            </StackPanel>
+            <Button Grid.Column="1" VerticalAlignment="Top" Command="{x:Bind Composer.RemoveLinkPreviewCommand}"
+                    ToolTipService.ToolTip="Don't show a preview" AutomationProperties.Name="Remove link preview">
+                <FontIcon Glyph="&#xE711;" FontSize="12" />
+            </Button>
+        </Grid>
+
+        <!-- Options -->
+        <Expander Header="Options" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+            <StackPanel Spacing="12">
+                <ComboBox x:Name="VisibilityBox" Header="Visibility" ItemsSource="{x:Bind Composer.VisibilityOptions}"
+                          DisplayMemberPath="Label" SelectionChanged="OnVisibilitySelectionChanged"
+                          AutomationProperties.AutomationId="ComposerVisibility" />
+                <TextBox Header="Extra tags" Text="{x:Bind Composer.ExtraTags, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                         PlaceholderText="Comma-separated, for tags with spaces (up to 10)" />
+                <TextBox Header="Content warning" Text="{x:Bind Composer.ContentWarning, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                         PlaceholderText="Optional, up to 200 characters" MaxLength="200" />
+
+                <StackPanel Spacing="8" Visibility="{x:Bind local:MessageViews.Show(Composer.CanSchedule), Mode=OneWay}">
+                    <ToggleSwitch Header="Schedule" IsOn="{x:Bind Composer.IsScheduleEnabled, Mode=TwoWay}"
+                                  AutomationProperties.AutomationId="ComposerSchedule" />
+                    <StackPanel Orientation="Horizontal" Spacing="8"
+                                Visibility="{x:Bind local:MessageViews.Show(Composer.IsScheduleEnabled), Mode=OneWay}">
+                        <CalendarDatePicker Date="{x:Bind Composer.ScheduleDate, Mode=TwoWay}" PlaceholderText="Date" />
+                        <TimePicker Time="{x:Bind Composer.ScheduleTime, Mode=TwoWay}" />
+                    </StackPanel>
+                    <TextBlock Text="{x:Bind Composer.ScheduleLimitMessage, Mode=OneWay}" TextWrapping="Wrap"
+                               Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                               Visibility="{x:Bind local:MessageViews.ShowText(Composer.ScheduleLimitMessage), Mode=OneWay}" />
+                </StackPanel>
+
+                <StackPanel Spacing="4" Visibility="{x:Bind local:MessageViews.Show(Composer.HasCrossPostTargets), Mode=OneWay}">
+                    <TextBlock Text="Cross-post to" />
+                    <TextBlock Text="Only public messages are cross-posted." Style="{StaticResource CaptionTextBlockStyle}"
+                               Visibility="{x:Bind local:MessageViews.Hide(Composer.CanCrossPost), Mode=OneWay}" />
+                    <ItemsControl ItemsSource="{x:Bind Composer.CrossPostTargets}" IsEnabled="{x:Bind Composer.CanCrossPost, Mode=OneWay}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:CrossPostTargetViewModel">
+                                <CheckBox Content="{x:Bind Label}" IsChecked="{x:Bind IsSelected, Mode=TwoWay}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <CheckBox Content="LinkedIn: put the link in the first comment"
+                              IsChecked="{x:Bind Composer.LinkedinLinkAsFirstComment, Mode=TwoWay}"
+                              Visibility="{x:Bind local:MessageViews.Show(Composer.HasLinkedinTarget), Mode=OneWay}" />
+                    <TextBlock Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
+                               Visibility="{x:Bind local:MessageViews.ShowText(Composer.TightestTargetText), Mode=OneWay}">
+                        <Run Text="Tightest limit — " /><Run Text="{x:Bind Composer.TightestTargetText, Mode=OneWay}" />
+                    </TextBlock>
+                </StackPanel>
+            </StackPanel>
+        </Expander>
+
+        <!-- Longer than a target allows: it will be split into a thread there -->
+        <InfoBar IsOpen="{x:Bind Composer.WillSplit, Mode=OneWay}" IsClosable="False" Severity="Informational"
+                 Title="Split into a thread"
+                 Message="{x:Bind local:MessageViews.SplitText(Composer.SplitSummary, Composer.TightestTargetText), Mode=OneWay}" />
+
+        <InfoBar IsOpen="{x:Bind Composer.HasError, Mode=OneWay}" IsClosable="False" Severity="Error"
+                 Message="{x:Bind Composer.ErrorMessage, Mode=OneWay}" AutomationProperties.AutomationId="ComposerError" />
+        <TextBlock Text="{x:Bind Composer.ValidationMessage, Mode=OneWay}" TextWrapping="Wrap"
+                   Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                   Visibility="{x:Bind local:MessageViews.ShowText(Composer.ValidationMessage), Mode=OneWay}" />
+        <TextBlock Text="{x:Bind Composer.StatusMessage, Mode=OneWay}" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
+                   Visibility="{x:Bind local:MessageViews.ShowText(Composer.StatusMessage), Mode=OneWay}" />
+
+        <!-- Footer: media, counter, draft status, post -->
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Button Command="{x:Bind Composer.AddMediaCommand}" ToolTipService.ToolTip="Add up to 8 images or 1 video"
+                    AutomationProperties.Name="Add media" AutomationProperties.AutomationId="AddMediaButton">
+                <FontIcon Glyph="&#xEB9F;" FontSize="16" />
+            </Button>
+            <TextBlock Grid.Column="1" Text="{x:Bind Composer.DraftStatus, Mode=OneWay}" VerticalAlignment="Center"
+                       Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <TextBlock Grid.Column="2" Text="{x:Bind Composer.CounterText, Mode=OneWay}" VerticalAlignment="Center"
+                       Foreground="{x:Bind local:MessageViews.CounterBrush(Composer.IsOverLimit), Mode=OneWay}"
+                       AutomationProperties.AutomationId="ComposerCounter" />
+            <Button Grid.Column="3" Style="{StaticResource AccentButtonStyle}" Content="{x:Bind Composer.PostButtonText, Mode=OneWay}"
+                    Command="{x:Bind Composer.PostCommand}" ToolTipService.ToolTip="Ctrl+Enter"
+                    AutomationProperties.AutomationId="PostButton" />
+        </Grid>
+    </StackPanel>
+</UserControl>

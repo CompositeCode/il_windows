@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ContentDialog
+    x:Class="InterlinedList.App.Views.Messages.ReportDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Report message"
+    PrimaryButtonText="Report"
+    CloseButtonText="Cancel"
+    DefaultButton="Primary"
+    IsPrimaryButtonEnabled="False">
+    <StackPanel Spacing="12" MinWidth="360">
+        <TextBlock x:Name="UpdateNote" TextWrapping="Wrap" Visibility="Collapsed"
+                   Text="You've reported this message before. Sending again updates your report." />
+        <RadioButtons x:Name="Reasons" Header="Why are you reporting it?" SelectionChanged="OnReasonChanged"
+                      AutomationProperties.AutomationId="ReportReasons" />
+        <TextBox x:Name="Details" Header="Details (optional)" AcceptsReturn="True" TextWrapping="Wrap" MaxLength="2000"
+                 MinHeight="80" AutomationProperties.AutomationId="ReportDetails" />
+    </StackPanel>
+</ContentDialog>

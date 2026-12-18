@@ -56,8 +56,8 @@ public sealed class FakeServerHost : IAsyncDisposable
         builder.Services.AddSingleton(Realtime);
         var app = builder.Build();
         app.UseWebSockets();
+        app.Use(ErrorsAsync); // outermost, so injected faults get the error envelope too
         app.Use(RecordAndFaultAsync);
-        app.Use(ErrorsAsync);
 
         app.Map("/event/realtime", (HttpContext ctx) => Realtime.HandleAsync(ctx));
         CoreEndpoints.Map(app, this);

@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<local:TagPageBase
+    x:Class="InterlinedList.App.Views.Messages.TagPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:InterlinedList.App.Views.Messages"
+    xmlns:vm="using:InterlinedList.Presentation.Messages"
+    xmlns:models="using:InterlinedList.Core.Models">
+
+    <Grid Margin="{StaticResource PageMargin}" ColumnSpacing="24">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" MaxWidth="{StaticResource ReadingWidth}" />
+            <ColumnDefinition Width="240" />
+        </Grid.ColumnDefinitions>
+
+        <Grid RowSpacing="8">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <TextBlock Text="{x:Bind ViewModel.Title, Mode=OneWay}" Style="{StaticResource TitleTextBlockStyle}" />
+                <Button Content="{x:Bind ViewModel.FollowButtonText, Mode=OneWay}" Command="{x:Bind ViewModel.ToggleFollowCommand}"
+                        VerticalAlignment="Center" AutomationProperties.AutomationId="FollowTagButton" />
+            </StackPanel>
+            <InfoBar Grid.Row="1" IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}" Severity="Error" IsClosable="False"
+                     Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" />
+            <Grid Grid.Row="2">
+                <ListView ItemsSource="{x:Bind ViewModel.Items}" SelectionMode="None" AutomationProperties.AutomationId="TagMessages">
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            <Setter Property="Padding" Value="0" />
+                        </Style>
+                    </ListView.ItemContainerStyle>
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="vm:MessageItemViewModel">
+                            <local:MessageCard Item="{x:Bind}" />
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                    <ListView.Footer>
+                        <Button HorizontalAlignment="Center" Margin="12" Content="Load more" Command="{x:Bind ViewModel.LoadMoreCommand}"
+                                Visibility="{x:Bind local:MessageViews.Show(ViewModel.HasMore), Mode=OneWay}" />
+                    </ListView.Footer>
+                </ListView>
+                <TextBlock Text="No messages with this tag yet." HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           Visibility="{x:Bind local:MessageViews.Show(ViewModel.IsEmpty), Mode=OneWay}" />
+            </Grid>
+        </Grid>
+
+        <StackPanel Grid.Column="1" Spacing="8">
+            <TextBlock Text="Tags you follow" Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <ListView ItemsSource="{x:Bind ViewModel.FollowedTags}" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnTagClick">
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                        <TextBlock><Run Text="#" /><Run Text="{x:Bind}" /></TextBlock>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+            <TextBlock Text="Trending" Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <ListView ItemsSource="{x:Bind ViewModel.Trending}" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnTrendingClick">
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="models:TrendingTagsDataItem">
+                        <StackPanel>
+                            <TextBlock><Run Text="#" /><Run Text="{x:Bind Display}" /></TextBlock>
+                            <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       Text="{x:Bind local:MessageViews.Count(Uses)}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+        </StackPanel>
+    </Grid>
+</local:TagPageBase>
