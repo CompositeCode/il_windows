@@ -37,8 +37,15 @@ public partial class App : Application
     public static string DataFolder { get; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "InterlinedList");
 
+    /// <summary>Matches the Start menu shortcut's AUMID so toasts are attributed to the app (spec §15.2).</summary>
+    public const string AppUserModelId = "CompositeCode.InterlinedList";
+
+    [System.Runtime.InteropServices.DllImport("shell32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, PreserveSig = false)]
+    private static extern void SetCurrentProcessExplicitAppUserModelID(string appId);
+
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
+        try { SetCurrentProcessExplicitAppUserModelID(AppUserModelId); } catch (Exception) { }
         Services = ConfigureServices();
         RegisterNotifications();
 
@@ -104,6 +111,7 @@ public partial class App : Application
         services.AddSingleton<INavigationService>(sp => sp.GetRequiredService<FrameNavigationService>());
         services.AddSingleton<IShareDialogService, ShareDialogService>();
         services.AddSingleton<PowerAndNetworkWatcher>();
+        InterlinedList.App.Views.SettingsSections.SettingsAppServices.Register(services);
         return services.BuildServiceProvider();
     }
 

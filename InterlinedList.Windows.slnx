@@ -9,8 +9,18 @@
     <Project Path="src/InterlinedList.Presentation/InterlinedList.Presentation.csproj" />
     <Project Path="src/InterlinedList.Realtime/InterlinedList.Realtime.csproj" />
   </Folder>
+  <Folder Name="/installer/">
+    <Project Path="src/InterlinedList.Installer/InterlinedList.Installer.wixproj" />
+    <Project Path="src/InterlinedList.Installer/Bundle/InterlinedList.Bundle.wixproj" />
+  </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/InterlinedList.Api.Tests/InterlinedList.Api.Tests.csproj" />
+    <Project Path="tests/InterlinedList.Core.Tests/InterlinedList.Core.Tests.csproj" />
+    <Project Path="tests/InterlinedList.Data.Tests/InterlinedList.Data.Tests.csproj" />
     <Project Path="tests/InterlinedList.E2E/InterlinedList.E2E.csproj" />
+    <Project Path="tests/InterlinedList.FakeServer.Host/InterlinedList.FakeServer.Host.csproj" />
     <Project Path="tests/InterlinedList.FakeServer/InterlinedList.FakeServer.csproj" />
+    <Project Path="tests/InterlinedList.Realtime.Tests/InterlinedList.Realtime.Tests.csproj" />
+    <Project Path="tests/InterlinedList.UiTests/InterlinedList.UiTests.csproj" />
   </Folder>
 </Solution>
