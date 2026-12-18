@@ -1,0 +1,186 @@
+<?xml version="1.0" encoding="utf-8"?>
+<local:SearchPageBase
+    x:Class="InterlinedList.App.Views.Social.SearchPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:InterlinedList.App.Views.Social"
+    xmlns:social="using:InterlinedList.Presentation.Social"
+    xmlns:models="using:InterlinedList.Core.Models"
+    xmlns:clients="using:InterlinedList.Api.Clients">
+    <Page.Resources>
+        <local:ToTextConverter x:Key="ToText" />
+        <DataTemplate x:Key="PersonTemplate" x:DataType="social:PersonItem">
+            <Grid Padding="0,8" ColumnSpacing="12" AutomationProperties.Name="{x:Bind DisplayName}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <PersonPicture Width="40" Height="40" DisplayName="{x:Bind DisplayName}" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="{x:Bind DisplayName}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBlock Text="{x:Bind HandleText}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <TextBlock Text="{x:Bind Bio}" TextWrapping="Wrap" MaxLines="2" Style="{StaticResource CaptionTextBlockStyle}" />
+                </StackPanel>
+                <Button Grid.Column="2" Content="{x:Bind FollowLabel, Mode=OneWay}" Tag="{x:Bind}" Click="OnFollowClick"
+                        VerticalAlignment="Center" AutomationProperties.AutomationId="FollowButton" />
+            </Grid>
+        </DataTemplate>
+    </Page.Resources>
+
+    <Grid Margin="{StaticResource PageMargin}" ColumnSpacing="24">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="300" />
+        </Grid.ColumnDefinitions>
+
+        <Grid RowSpacing="12">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Query -->
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <AutoSuggestBox x:Name="QueryBox" PlaceholderText="Search InterlinedList" QueryIcon="Find"
+                                Text="{x:Bind ViewModel.Query, Mode=TwoWay}" QuerySubmitted="OnQuerySubmitted"
+                                AutomationProperties.AutomationId="SearchQuery" />
+                <Button Grid.Column="1" ToolTipService.ToolTip="Search operators" AutomationProperties.Name="Search operators"
+                        AutomationProperties.AutomationId="SearchHelp">
+                    <FontIcon Glyph="&#xE897;" FontSize="16" />
+                    <Button.Flyout>
+                        <Flyout>
+                            <StackPanel MaxWidth="420" Spacing="8">
+                                <TextBlock Text="Search operators" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                <TextBlock Text="{x:Bind ViewModel.OperatorsHelp}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+            </Grid>
+
+            <SelectorBar x:Name="Tabs" Grid.Row="1" SelectionChanged="OnTabChanged" AutomationProperties.AutomationId="SearchTabs">
+                <SelectorBarItem Text="Messages" Tag="messages" />
+                <SelectorBarItem Text="People" Tag="people" />
+                <SelectorBarItem Text="Tags" Tag="tags" />
+                <SelectorBarItem Text="Lists" Tag="lists" />
+                <SelectorBarItem Text="Documents" Tag="documents" />
+            </SelectorBar>
+
+            <StackPanel Grid.Row="2" Spacing="6">
+                <InfoBar IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}" Severity="Error" IsClosable="False"
+                         Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" AutomationProperties.AutomationId="SearchError" />
+                <InfoBar IsOpen="{x:Bind ViewModel.ShowNarrowHint, Mode=OneWay}" Severity="Informational" IsClosable="False"
+                         Title="Showing the best matches" Message="More matched. Narrow your search to see others."
+                         AutomationProperties.AutomationId="NarrowHint" />
+            </StackPanel>
+
+            <!-- Results: one list per tab, shown for the selected tab. -->
+            <Grid Grid.Row="3">
+                <ListView x:Name="MessagesList" ItemsSource="{x:Bind ViewModel.Messages}" IsItemClickEnabled="True" SelectionMode="None"
+                          ItemClick="OnMessageClick" AutomationProperties.AutomationId="MessageResults">
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="models:Message">
+                            <StackPanel Padding="0,8" Spacing="2" AutomationProperties.Name="{x:Bind Content}">
+                                <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}">
+                                    <Run Text="{x:Bind Author.DisplayName}" FontWeight="SemiBold" />
+                                    <Run Text="{x:Bind Author.Handle}" />
+                                    <Run Text="·" />
+                                    <Run Text="{x:Bind CreatedAt, Converter={StaticResource RelativeTime}}" />
+                                </TextBlock>
+                                <TextBlock Text="{x:Bind Content}" TextWrapping="Wrap" MaxLines="6" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+                <ListView x:Name="PeopleList" ItemsSource="{x:Bind ViewModel.People}" IsItemClickEnabled="True" SelectionMode="None"
+                          ItemClick="OnPersonClick" ItemTemplate="{StaticResource PersonTemplate}" AutomationProperties.AutomationId="PeopleResults" />
+                <ListView x:Name="TagsList" ItemsSource="{x:Bind ViewModel.Tags}" IsItemClickEnabled="True" SelectionMode="None"
+                          ItemClick="OnTagClick" AutomationProperties.AutomationId="TagResults">
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="clients:SearchTag">
+                            <StackPanel Padding="0,8" Orientation="Horizontal" Spacing="12" AutomationProperties.Name="{x:Bind Tag}">
+                                <TextBlock Text="{x:Bind Tag}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}">
+                                    <Run Text="{x:Bind Uses, Converter={StaticResource ToText}}" />
+                                    <Run Text="uses" />
+                                </TextBlock>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+                <ListView x:Name="ListsList" ItemsSource="{x:Bind ViewModel.Lists}" IsItemClickEnabled="True" SelectionMode="None"
+                          ItemClick="OnListClick" AutomationProperties.AutomationId="ListResults">
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="models:List">
+                            <StackPanel Padding="0,8" Spacing="2" AutomationProperties.Name="{x:Bind Title}">
+                                <TextBlock Text="{x:Bind Title}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                <TextBlock Text="{x:Bind Description}" TextWrapping="Wrap" MaxLines="2" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <TextBlock Style="{StaticResource CaptionTextBlockStyle}">
+                                    <Run Text="{x:Bind RowCount, Converter={StaticResource ToText}}" />
+                                    <Run Text="rows" />
+                                </TextBlock>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+                <ListView x:Name="DocumentsList" ItemsSource="{x:Bind ViewModel.Documents}" IsItemClickEnabled="True" SelectionMode="None"
+                          ItemClick="OnDocumentClick" AutomationProperties.AutomationId="DocumentResults">
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="models:DocumentMeta">
+                            <StackPanel Padding="0,8" Spacing="2" AutomationProperties.Name="{x:Bind Title}">
+                                <TextBlock Text="{x:Bind Title}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}">
+                                    <Run Text="{x:Bind OwnerHandle}" />
+                                    <Run Text="·" />
+                                    <Run Text="{x:Bind UpdatedAt, Converter={StaticResource RelativeTime}}" />
+                                </TextBlock>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+                <TextBlock Text="No results." HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                <ProgressRing IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Grid>
+
+            <Button Grid.Row="4" Content="Load more" Command="{x:Bind ViewModel.LoadMoreCommand}"
+                    Visibility="{x:Bind ViewModel.CanLoadMore, Mode=OneWay, Converter={StaticResource BoolToVisibility}}"
+                    AutomationProperties.AutomationId="SearchLoadMore" />
+        </Grid>
+
+        <!-- Explore -->
+        <ScrollViewer Grid.Column="1">
+            <StackPanel Spacing="16">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="Trending tags" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.Trending}" AutomationProperties.AutomationId="TrendingTags">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="models:TrendingTagsDataItem">
+                                <HyperlinkButton Tag="{x:Bind Tag}" Click="OnTrendingClick" Padding="4,2" AutomationProperties.Name="{x:Bind Display}">
+                                    <TextBlock>
+                                        <Run Text="#" /><Run Text="{x:Bind Display}" />
+                                        <Run Text="{x:Bind Uses, Converter={StaticResource ToText}}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    </TextBlock>
+                                </HyperlinkButton>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+                <StackPanel Spacing="6">
+                    <TextBlock Text="Who to follow" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
+                    <ListView ItemsSource="{x:Bind ViewModel.WhoToFollow}" IsItemClickEnabled="True" SelectionMode="None"
+                              ItemClick="OnPersonClick" ItemTemplate="{StaticResource PersonTemplate}"
+                              AutomationProperties.AutomationId="WhoToFollow" />
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</local:SearchPageBase>

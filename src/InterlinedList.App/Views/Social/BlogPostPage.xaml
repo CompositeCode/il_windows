@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<local:BlogPostPageBase
+    x:Class="InterlinedList.App.Views.Social.BlogPostPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:InterlinedList.App.Views.Social">
+    <Grid RowSpacing="8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Reader actions (no authoring) -->
+        <CommandBar DefaultLabelPosition="Right" HorizontalAlignment="Left" Margin="16,8,16,0" AutomationProperties.AutomationId="BlogPostCommands">
+            <AppBarButton Icon="World" Label="Open in browser" Command="{x:Bind ViewModel.OpenInBrowserCommand}"
+                          AutomationProperties.AutomationId="OpenInBrowser" />
+            <AppBarButton Icon="Link" Label="Copy link" Command="{x:Bind ViewModel.CopyLinkCommand}"
+                          AutomationProperties.AutomationId="CopyLink" />
+            <AppBarButton Label="Copy feed URL" AutomationProperties.AutomationId="CopyFeed">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE8A7;" />
+                </AppBarButton.Icon>
+                <AppBarButton.Flyout>
+                    <MenuFlyout>
+                        <MenuFlyoutItem Text="Copy RSS feed URL" Command="{x:Bind ViewModel.CopyRssFeedCommand}"
+                                        AutomationProperties.AutomationId="CopyRss" />
+                        <MenuFlyoutItem Text="Copy Atom feed URL" Command="{x:Bind ViewModel.CopyAtomFeedCommand}"
+                                        AutomationProperties.AutomationId="CopyAtom" />
+                    </MenuFlyout>
+                </AppBarButton.Flyout>
+            </AppBarButton>
+            <AppBarButton Icon="Contact" Label="{x:Bind ViewModel.AuthorName, Mode=OneWay}" Command="{x:Bind ViewModel.OpenAuthorCommand}"
+                          AutomationProperties.AutomationId="OpenAuthor" />
+        </CommandBar>
+
+        <StackPanel Grid.Row="1" Margin="24,0" Spacing="6">
+            <InfoBar IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}" Severity="Error" IsClosable="False"
+                     Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" AutomationProperties.AutomationId="BlogPostError" />
+            <InfoBar IsOpen="{x:Bind ViewModel.StatusMessage, Mode=OneWay, Converter={StaticResource NullToBool}}" Severity="Success"
+                     IsClosable="True" Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}" />
+            <ItemsControl ItemsSource="{x:Bind ViewModel.Tags}" AutomationProperties.Name="Tags">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal" Spacing="6" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                        <HyperlinkButton Content="{x:Bind}" Tag="{x:Bind}" Click="OnTagClick" Padding="6,2" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+
+        <!-- Sanitised HTML from Markdig; the page carries its own reading width and light/dark CSS. -->
+        <Grid Grid.Row="2">
+            <WebView2 x:Name="Reader" AutomationProperties.AutomationId="BlogPostReader"
+                      AutomationProperties.Name="{x:Bind ViewModel.Title, Mode=OneWay}" />
+            <ProgressRing IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Grid>
+    </Grid>
+</local:BlogPostPageBase>

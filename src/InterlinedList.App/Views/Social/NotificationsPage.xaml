@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<local:NotificationsPageBase
+    x:Class="InterlinedList.App.Views.Social.NotificationsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:InterlinedList.App.Views.Social"
+    xmlns:social="using:InterlinedList.Presentation.Social">
+    <Grid Margin="{StaticResource PageMargin}" RowSpacing="12" MaxWidth="{StaticResource ReadingWidth}" HorizontalAlignment="Stretch">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Notifications" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                <Button Command="{x:Bind ViewModel.RefreshCommand}" ToolTipService.ToolTip="Refresh"
+                        AutomationProperties.Name="Refresh" AutomationProperties.AutomationId="RefreshNotifications">
+                    <SymbolIcon Symbol="Refresh" />
+                </Button>
+                <Button Content="Mark all read" Command="{x:Bind ViewModel.MarkAllReadCommand}"
+                        AutomationProperties.AutomationId="MarkAllRead" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Filters: selection is synced in code-behind. -->
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="12">
+            <ComboBox x:Name="StateBox" Header="Show" MinWidth="160" ItemsSource="{x:Bind ViewModel.StateOptions}"
+                      DisplayMemberPath="Label" SelectionChanged="OnStateChanged" AutomationProperties.AutomationId="StateFilter" />
+            <ComboBox x:Name="CategoryBox" Header="Category" MinWidth="240" ItemsSource="{x:Bind ViewModel.CategoryOptions}"
+                      DisplayMemberPath="Label" SelectionChanged="OnCategoryChanged" AutomationProperties.AutomationId="CategoryFilter" />
+        </StackPanel>
+
+        <StackPanel Grid.Row="2" Spacing="6">
+            <InfoBar IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}" Severity="Error" IsClosable="False"
+                     Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" AutomationProperties.AutomationId="NotificationsError" />
+            <InfoBar IsOpen="{x:Bind ViewModel.StatusMessage, Mode=OneWay, Converter={StaticResource NullToBool}}" Severity="Success"
+                     Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}" />
+        </StackPanel>
+
+        <Grid Grid.Row="3">
+            <ListView ItemsSource="{x:Bind ViewModel.Items}" IsItemClickEnabled="True" SelectionMode="None" ItemClick="OnItemClick"
+                      AutomationProperties.AutomationId="NotificationList">
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="social:NotificationItem">
+                        <Grid Padding="0,10" ColumnSpacing="12" AutomationProperties.Name="{x:Bind Title}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Grid Width="32">
+                                <FontIcon Glyph="{x:Bind Glyph}" FontSize="20" VerticalAlignment="Top" />
+                                <Ellipse Width="8" Height="8" Fill="{ThemeResource AccentFillColorDefaultBrush}"
+                                         HorizontalAlignment="Right" VerticalAlignment="Top"
+                                         Visibility="{x:Bind IsUnread, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                            </Grid>
+                            <StackPanel Grid.Column="1" Spacing="2">
+                                <TextBlock Text="{x:Bind Title, Mode=OneWay}" TextWrapping="Wrap" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                <TextBlock Text="{x:Bind Body, Mode=OneWay}" TextWrapping="Wrap" MaxLines="2"
+                                           Visibility="{x:Bind Body, Mode=OneWay, Converter={StaticResource NullToVisibility}}" />
+                                <TextBlock Text="{x:Bind Excerpt, Mode=OneWay}" TextWrapping="Wrap" MaxLines="2" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                           Visibility="{x:Bind Excerpt, Mode=OneWay, Converter={StaticResource NullToVisibility}}" />
+                                <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}">
+                                    <Run Text="{x:Bind CategoryLabel, Mode=OneWay}" />
+                                    <Run Text="·" />
+                                    <Run Text="{x:Bind CreatedAt, Mode=OneWay, Converter={StaticResource RelativeTime}}" />
+                                </TextBlock>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                <Button Tag="{x:Bind}" Click="OnMarkReadClick" ToolTipService.ToolTip="Mark read"
+                                        AutomationProperties.Name="Mark read"
+                                        Visibility="{x:Bind IsUnread, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                                    <FontIcon Glyph="&#xE73E;" FontSize="14" />
+                                </Button>
+                                <Button Tag="{x:Bind}" Click="OnMarkUnreadClick" ToolTipService.ToolTip="Mark unread"
+                                        AutomationProperties.Name="Mark unread"
+                                        Visibility="{x:Bind IsUnread, Mode=OneWay, Converter={StaticResource InverseBoolToVisibility}}">
+                                    <FontIcon Glyph="&#xE715;" FontSize="14" />
+                                </Button>
+                                <Button Tag="{x:Bind}" Click="OnArchiveClick" ToolTipService.ToolTip="Archive"
+                                        AutomationProperties.Name="Archive"
+                                        Visibility="{x:Bind IsArchived, Mode=OneWay, Converter={StaticResource InverseBoolToVisibility}}">
+                                    <FontIcon Glyph="&#xE7B8;" FontSize="14" />
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+            <TextBlock Text="You're all caught up." HorizontalAlignment="Center" VerticalAlignment="Center"
+                       Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+            <ProgressRing IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Grid>
+
+        <Button Grid.Row="4" Content="Load more" Command="{x:Bind ViewModel.LoadMoreCommand}"
+                Visibility="{x:Bind ViewModel.HasMore, Mode=OneWay, Converter={StaticResource BoolToVisibility}}"
+                AutomationProperties.AutomationId="NotificationsLoadMore" />
+    </Grid>
+</local:NotificationsPageBase>
