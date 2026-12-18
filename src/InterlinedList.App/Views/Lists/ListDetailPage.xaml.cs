@@ -202,6 +202,11 @@ public sealed partial class ListDetailPage : ListDetailPageBase
         }
     }
 
+    private async void OnUploadCellClick(object sender, RoutedEventArgs e)
+    {
+        if (CellOf(sender) is { } cell) await ViewModel.UploadCellAsync(cell);
+    }
+
     private async void OnCellValuePicked(object sender, RoutedEventArgs e)
     {
         if (CellOf(sender) is { } cell) await ViewModel.CommitCellAsync(cell);

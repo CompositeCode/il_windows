@@ -411,6 +411,37 @@ public sealed partial class ListDetailViewModel
         _presence?.Focus(null, null);
     }
 
+    // ── Image and file cells ──
+
+    /// <summary>
+    /// Uploads a file for an image/file cell (<c>purpose: list_cell</c>) and saves its <c>md_…</c>
+    /// id (added to the list when the field allows several). Form cells (Add row, details) just get the value.
+    /// </summary>
+    [RelayCommand]
+    public async Task<bool> UploadCellAsync(CellViewModel cell)
+    {
+        if (cell.Type is not (FieldTypes.Image or FieldTypes.File)) return false;
+        var extensions = cell.Type == FieldTypes.Image ? new[] { ".png", ".jpg", ".jpeg", ".gif", ".webp", ".heic" } : Array.Empty<string>();
+        var picked = await _files.PickFilesAsync(extensions, multiple: false);
+        if (picked.Count == 0) return false;
+        if (_uploader.Validate(picked[0]) is { } problem) { cell.Error = problem; return false; }
+        Media? media = null;
+        if (!await RunAsync(async () => media = await _uploader.UploadAsync(picked[0], "list_cell"), showBusy: false))
+        {
+            cell.Error = ErrorMessage;
+            return false;
+        }
+        if (media!.Status is "failed" or "quarantined") { cell.Error = "The upload couldn't be processed."; return false; }
+        var multiple = cell.Field.Validation?.Multiple == true;
+        var ids = multiple && cell.Value is { ValueKind: JsonValueKind.Array } existing
+            ? existing.EnumerateArray().Select(JsonValues.Text).ToList() : new List<string>();
+        ids.Add(media.Id);
+        cell.BeginEdit();
+        cell.EditText = multiple ? string.Join(", ", ids) : media.Id;
+        var row = Rows.FirstOrDefault(r => r.Cells.Contains(cell));
+        return row is null || await CommitCellAsync(cell);
+    }
+
     // ── Import CSV into this list ──
 
     [ObservableProperty] private ImportCsvViewModel? _import;

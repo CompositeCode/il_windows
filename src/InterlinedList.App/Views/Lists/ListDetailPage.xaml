@@ -86,11 +86,24 @@
                 </HyperlinkButton>
             </Grid>
         </DataTemplate>
+        <DataTemplate x:Key="MediaCell" x:DataType="vm:CellViewModel">
+            <Grid Width="{x:Bind Width, Mode=OneWay}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{x:Bind Display, Mode=OneWay}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                           ToolTipService.ToolTip="{x:Bind Error, Mode=OneWay}" />
+                <Button Grid.Column="1" Click="OnUploadCellClick" Padding="4" ToolTipService.ToolTip="Upload" AutomationProperties.Name="{x:Bind Label}">
+                    <FontIcon Glyph="&#xE898;" FontSize="12" />
+                </Button>
+            </Grid>
+        </DataTemplate>
         <local:CellTemplateSelector x:Key="CellSelector"
             Text="{StaticResource TextCell}" LongText="{StaticResource LongTextCell}" Number="{StaticResource NumberCell}"
             Boolean="{StaticResource BooleanCell}" Date="{StaticResource DateCell}" Select="{StaticResource SelectCell}"
             Multi="{StaticResource MultiCell}" Rating="{StaticResource RatingCell}" Link="{StaticResource LinkCell}"
-            Location="{StaticResource LocationCell}" />
+            Location="{StaticResource LocationCell}" Media="{StaticResource MediaCell}" />
 
         <!-- A form field: label, editor, help and error, hidden by its visibility rule. -->
         <DataTemplate x:Key="FormField" x:DataType="vm:CellViewModel">

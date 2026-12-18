@@ -85,6 +85,7 @@ public sealed partial class CellTemplateSelector : DataTemplateSelector
     public DataTemplate? Rating { get; set; }
     public DataTemplate? Link { get; set; }
     public DataTemplate? Location { get; set; }
+    public DataTemplate? Media { get; set; }
 
     protected override DataTemplate? SelectTemplateCore(object item) => item is CellViewModel cell ? cell.Type switch
     {
@@ -97,6 +98,7 @@ public sealed partial class CellTemplateSelector : DataTemplateSelector
         FieldTypes.Rating => Rating,
         FieldTypes.Url or FieldTypes.Email or FieldTypes.Tel => Link,
         FieldTypes.Location => Location,
+        FieldTypes.Image or FieldTypes.File => Media,
         _ => Text,
     } ?? Text : Text;
 

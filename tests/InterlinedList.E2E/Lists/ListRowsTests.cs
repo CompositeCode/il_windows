@@ -246,6 +246,32 @@ public sealed class ListRowsTests
     }
 
     [Fact]
+    public async Task Image_cells_upload_for_list_cells()
+    {
+        await using var app = await ListsKit.StartAsync(realtime: false);
+        var list = await app.CreateListAsync("Photos", [
+            ListsKit.Text("name", "Name", required: true),
+            ListsKit.Of("photo", "Photo", FieldTypes.Image),
+            new Core.Models.Field { Key = "files", Label = "Files", Type = FieldTypes.File, Validation = new Core.Models.FieldValidation { Multiple = true } },
+        ], rows: [new { name = "Cat" }]);
+        var detail = await app.OpenAsync(list.Id, waitForRealtime: false);
+        var row = detail.Rows[0];
+
+        app.Files.QueueFile("cat.png", [0x89, 0x50, 0x4E, 0x47]);
+        Assert.True(await detail.UploadCellAsync(row.Cell("photo")!));
+        Assert.StartsWith("md_", row.Str("photo"));
+        Assert.Contains("\"purpose\":\"list_cell\"", app.Requests("POST", "/v1/media/uploads").Single().Body);
+
+        app.Files.QueueFile("a.pdf", [1, 2, 3]);
+        app.Files.QueueFile("b.pdf", [4, 5, 6]);
+        Assert.True(await detail.UploadCellAsync(row.Cell("files")!));
+        Assert.True(await detail.UploadCellAsync(row.Cell("files")!));
+        Assert.Equal(2, row.ValueOf("files")!.Value.GetArrayLength());
+        Assert.False(await detail.UploadCellAsync(row.Cell("name")!));
+        await detail.CloseAsync();
+    }
+
+    [Fact]
     public async Task Row_comments_support_mentions_edit_and_delete()
     {
         await using var app = await ListsKit.StartAsync(realtime: false);
