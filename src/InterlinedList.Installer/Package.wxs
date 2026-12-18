@@ -37,6 +37,12 @@
     <Property Id="ARPCOMMENTS" Value="Messages, documents and lists from InterlinedList." />
     <Property Id="ARPNOMODIFY" Value="1" />
 
+    <!-- ── Install scope ──
+         WiX's dual-purpose scope defaults MSIINSTALLPERUSER to 1 (per-user). The spec wants
+         per-machine by default, so default it off; MSIINSTALLPERUSER=1 on the command line
+         still selects a per-user install. -->
+    <Property Id="MSIINSTALLPERUSER" Value="0" Secure="yes" />
+
     <!-- ── Public properties ── -->
     <Property Id="DESKTOPSHORTCUT" Secure="yes" />
     <Property Id="REMOVEUSERDATA" Secure="yes" />
