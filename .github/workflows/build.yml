@@ -1,0 +1,67 @@
+name: build
+
+on:
+  push:
+    branches: [main, "feature/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  tests:
+    name: Tests (cross-platform)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Unit and end-to-end tests
+        shell: bash
+        run: |
+          set -e
+          for p in tests/*/; do
+            if grep -q '<IsTestProject>true' "$p"/*.csproj 2>/dev/null && ! grep -q 'net10.0-windows' "$p"/*.csproj; then
+              echo "::group::$p"
+              dotnet test --project "$p" -c Release
+              echo "::endgroup::"
+            fi
+          done
+
+  windows:
+    name: Windows app (${{ matrix.platform }})
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [x64, ARM64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build editor bundle
+        if: hashFiles('src/InterlinedList.Editor/package.json') != ''
+        working-directory: src/InterlinedList.Editor
+        run: |
+          npm ci
+          npm test --if-present
+          npm run build
+      - name: Build app
+        run: dotnet build src/InterlinedList.App/InterlinedList.App.csproj -c Release -p:Platform=${{ matrix.platform }}
+      - name: Publish app
+        run: dotnet publish src/InterlinedList.App/InterlinedList.App.csproj -c Release -p:Platform=${{ matrix.platform }} -o artifacts/app-${{ matrix.platform }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-${{ matrix.platform }}
+          path: artifacts/app-${{ matrix.platform }}
+          retention-days: 7

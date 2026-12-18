@@ -1,0 +1,16 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/InterlinedList.Api/InterlinedList.Api.csproj" />
+    <Project Path="src/InterlinedList.App/InterlinedList.App.csproj">
+      <Platform Project="x64" />
+    </Project>
+    <Project Path="src/InterlinedList.Core/InterlinedList.Core.csproj" />
+    <Project Path="src/InterlinedList.Data/InterlinedList.Data.csproj" />
+    <Project Path="src/InterlinedList.Presentation/InterlinedList.Presentation.csproj" />
+    <Project Path="src/InterlinedList.Realtime/InterlinedList.Realtime.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/InterlinedList.E2E/InterlinedList.E2E.csproj" />
+    <Project Path="tests/InterlinedList.FakeServer/InterlinedList.FakeServer.csproj" />
+  </Folder>
+</Solution>
