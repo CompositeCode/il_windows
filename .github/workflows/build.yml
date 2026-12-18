@@ -147,31 +147,30 @@ jobs:
       - name: Make sure the WebView2 Runtime is present
         shell: pwsh
         run: ./tools/ci/Install-WebView2.ps1
-      - name: Start the fake API
+      - name: Install, launch, UI tests and uninstall (per-machine, then per-user)
         shell: pwsh
+        # The fake API is started in this step: processes started in one step don't survive into the next.
         run: |
           dotnet build tests/InterlinedList.FakeServer.Host -c Release
           dotnet build tests/InterlinedList.UiTests -c Release
           New-Item -ItemType Directory -Force artifacts/installer-logs | Out-Null
           $log = "$PWD/artifacts/installer-logs/fake-server.log"
-          Start-Process dotnet -ArgumentList 'tests/InterlinedList.FakeServer.Host/bin/Release/net10.0/InterlinedList.FakeServer.Host.dll', '--port', '5199', '--no-stdin' `
+          $server = Start-Process dotnet -PassThru -ArgumentList 'tests/InterlinedList.FakeServer.Host/bin/Release/net10.0/InterlinedList.FakeServer.Host.dll', '--port', '5199', '--no-stdin' `
             -RedirectStandardOutput $log -RedirectStandardError "$log.err"
           $deadline = (Get-Date).AddSeconds(60)
           while (-not (Select-String -Path $log -Pattern 'Listening on' -Quiet -ErrorAction SilentlyContinue)) {
-            if ((Get-Date) -gt $deadline) { Get-Content $log, "$log.err" -ErrorAction SilentlyContinue; throw 'The fake API did not start' }
+            if ($server.HasExited -or (Get-Date) -gt $deadline) { Get-Content $log, "$log.err" -ErrorAction SilentlyContinue; throw 'The fake API did not start' }
             Start-Sleep -Milliseconds 500
           }
           Get-Content $log
-      - name: Per-machine install, launch, UI tests, uninstall
-        shell: pwsh
-        run: |
           $msi = (Get-ChildItem artifacts/msi/*-x64.msi | Select-Object -First 1).FullName
-          ./tools/ci/Test-Installer.ps1 -Msi $msi -ApiBaseUrl http://127.0.0.1:5199/ -RunUiTests
-      - name: Per-user install and uninstall
-        shell: pwsh
-        run: |
-          $msi = (Get-ChildItem artifacts/msi/*-x64.msi | Select-Object -First 1).FullName
-          ./tools/ci/Test-Installer.ps1 -Msi $msi -ApiBaseUrl http://127.0.0.1:5199/ -PerUser
+          try {
+            ./tools/ci/Test-Installer.ps1 -Msi $msi -ApiBaseUrl http://127.0.0.1:5199/ -RunUiTests
+            ./tools/ci/Test-Installer.ps1 -Msi $msi -ApiBaseUrl http://127.0.0.1:5199/ -PerUser
+          }
+          finally {
+            if (-not $server.HasExited) { Stop-Process -Id $server.Id -Force }
+          }
       - name: Stop the fake API
         if: always()
         shell: pwsh
