@@ -72,7 +72,11 @@ public sealed partial class ShellViewModel : ViewModelBase
     public ObservableCollection<AccountSession> Accounts { get; }
 
     [ObservableProperty] private string? _selectedPage;
-    [ObservableProperty] private string? _bannerMessage;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasBanner))]
+    private string? _bannerMessage;
+
+    public bool HasBanner => !string.IsNullOrEmpty(BannerMessage);
     [ObservableProperty] private bool _isReadOnly;
     [ObservableProperty] private string _searchText = "";
 

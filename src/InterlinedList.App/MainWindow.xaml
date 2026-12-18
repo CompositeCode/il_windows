@@ -39,7 +39,7 @@
                 AutomationProperties.Name="Search"
                 Text="{x:Bind Shell.SearchText, Mode=TwoWay}"
                 QuerySubmitted="OnSearchSubmitted" />
-            <InfoBadge Grid.Column="2" Visibility="{x:Bind Shell.IsOffline, Mode=OneWay, Converter={StaticResource BoolToVisibility}}"
+            <InfoBadge Grid.Column="2" Visibility="{x:Bind Shell.IsOffline, Mode=OneWay}"
                        Style="{StaticResource CautionIconInfoBadgeStyle}" ToolTipService.ToolTip="Reconnecting…" />
             <DropDownButton Grid.Column="3" AutomationProperties.Name="Account" VerticalAlignment="Center">
                 <DropDownButton.Content>
@@ -57,7 +57,7 @@
         <!-- Standing / verification banner -->
         <InfoBar
             Grid.Row="1"
-            IsOpen="{x:Bind Shell.BannerMessage, Mode=OneWay, Converter={StaticResource NullToBool}}"
+            IsOpen="{x:Bind Shell.HasBanner, Mode=OneWay}"
             IsClosable="False"
             Severity="Warning"
             Message="{x:Bind Shell.BannerMessage, Mode=OneWay}" />
