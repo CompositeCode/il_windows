@@ -163,7 +163,7 @@ Assert-True (-not (Test-Path $installDir)) "$installDir was removed"
 Assert-True (-not (Test-Path $shortcut)) 'the Start menu shortcut was removed'
 Assert-True (-not (Test-Path $classesKey)) "$classesKey was removed"
 Assert-True ($null -eq (Get-ArpEntry)) 'the Apps & Features entry was removed'
-Assert-True (-not ((Get-ItemProperty $runKey).PSObject.Properties.Name -contains 'InterlinedList')) 'the Run value was removed'
+Assert-True ($null -eq (Get-ItemProperty -Path $runKey -Name InterlinedList -ErrorAction SilentlyContinue)) 'the Run value was removed'
 Assert-True (-not (Test-Path $userData)) "REMOVEUSERDATA=1 removed $userData"
 EndStep
 
