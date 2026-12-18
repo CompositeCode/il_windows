@@ -103,7 +103,8 @@ public sealed class TimelineTests
         await TestApp.Eventually(() => app.State.RequestsTo("PATCH", "/v1/me/settings").Any(), what: "the tab to be saved");
         Assert.Contains("\"default_timeline_tab\":\"mine\"", app.State.RequestsTo("PATCH", "/v1/me/settings").Single().Body);
         await TestApp.Eventually(() => !timeline.IsBusy && timeline.IsEmpty, what: "the Mine tab to load");
-        Assert.Equal("mine", app.Server.Ada.AppSettings["default_timeline_tab"]);
+        // The request is recorded before the handler finishes, so wait for the stored value.
+        await TestApp.Eventually(() => app.Server.Ada.AppSettings["default_timeline_tab"] as string == "mine", what: "the tab to be stored");
     }
 
     [Fact]

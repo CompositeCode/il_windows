@@ -153,6 +153,8 @@ public sealed class SearchTests
     {
         await using var app = await TestApp.StartAsync();
         await app.SignInAsync(realtime: false);
+        // Trending comes from the Messages fake, which counts tags in posted messages.
+        await InterlinedList.E2E.Messages.MessagesKit.PostAsAsync(app, app.Server.Grace, "Listening to #music");
         var vm = app.Get<SearchViewModel>();
         await vm.OnNavigatedToAsync(new AppRoute.Search("unix"));
 
