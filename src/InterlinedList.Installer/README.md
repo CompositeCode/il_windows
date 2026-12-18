@@ -42,7 +42,7 @@ and a lower version is refused.
 | Command | Result |
 |---|---|
 | `msiexec /i InterlinedList-0.1.0-x64.msi` | Per-machine (default) to `C:\Program Files\InterlinedList\` (needs admin) |
-| `msiexec /i InterlinedList-0.1.0-x64.msi MSIINSTALLPERUSER=1` | Per-user to `%LOCALAPPDATA%\Programs\InterlinedList\`, no admin |
+| `msiexec /i InterlinedList-0.1.0-x64.msi ALLUSERS=2 MSIINSTALLPERUSER=1` | Per-user to `%LOCALAPPDATA%\Programs\InterlinedList\` (the package is marked per-machine, so locked-down machines may still ask for elevation) |
 | `… DESKTOPSHORTCUT=1` | Also a desktop shortcut (off by default; remembered on upgrade, `DESKTOPSHORTCUT=0` removes it) |
 | `… /qn /l*v install.log` | Silent, with a verbose log |
 | `InterlinedList-Setup-0.1.0.exe [/quiet] [DesktopShortcut=1]` | WebView2 if needed, then the per-machine MSI |

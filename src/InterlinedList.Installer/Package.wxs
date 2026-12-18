@@ -3,7 +3,9 @@
   InterlinedList for Windows (spec §15).
 
   Per-machine by default (C:\Program Files\InterlinedList). Per-user without admin rights:
-    msiexec /i InterlinedList-x.y.z-x64.msi MSIINSTALLPERUSER=1      (to %LOCALAPPDATA%\Programs\InterlinedList)
+    msiexec /i InterlinedList-x.y.z-x64.msi ALLUSERS=2 MSIINSTALLPERUSER=1   (to %LOCALAPPDATA%\Programs\InterlinedList)
+  The package is per-machine (WiX's dual-purpose scope would default to per-user, and Windows
+  Installer settles the scope before any custom action can change it).
   Desktop shortcut (off by default, remembered on upgrade):  DESKTOPSHORTCUT=1
   Remove this user's local data on uninstall:                msiexec /x … REMOVEUSERDATA=1
 -->
@@ -19,7 +21,7 @@
            Manufacturer="CompositeCode"
            Version="$(var.ProductVersion)"
            UpgradeCode="C2DD20E2-9D66-454D-ACA0-981E1D783243"
-           Scope="perUserOrMachine"
+           Scope="perMachine"
            InstallerVersion="500"
            Language="1033">
 
@@ -36,12 +38,6 @@
     <Property Id="ARPURLUPDATEINFO" Value="https://github.com/CompositeCode/il_windows/releases" />
     <Property Id="ARPCOMMENTS" Value="Messages, documents and lists from InterlinedList." />
     <Property Id="ARPNOMODIFY" Value="1" />
-
-    <!-- ── Install scope ──
-         WiX's dual-purpose scope defaults MSIINSTALLPERUSER to 1 (per-user). The spec wants
-         per-machine by default, so default it off; MSIINSTALLPERUSER=1 on the command line
-         still selects a per-user install. -->
-    <Property Id="MSIINSTALLPERUSER" Value="0" Secure="yes" />
 
     <!-- ── Public properties ── -->
     <Property Id="DESKTOPSHORTCUT" Secure="yes" />

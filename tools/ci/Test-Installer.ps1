@@ -31,7 +31,7 @@ if ($PerUser) {
     $shortcut = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\InterlinedList.lnk'
     $classesKey = 'Registry::HKEY_CURRENT_USER\Software\Classes\interlinedlist'
     $uninstallRoot = 'Registry::HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Uninstall'
-    $scopeArgs = @('MSIINSTALLPERUSER=1')
+    $scopeArgs = @('ALLUSERS=2', 'MSIINSTALLPERUSER=1')
 } else {
     $installDir = Join-Path $env:ProgramFiles 'InterlinedList'
     $shortcut = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\InterlinedList.lnk'
