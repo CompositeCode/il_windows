@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ContentDialog
+    x:Class="InterlinedList.App.Views.Lists.ConflictDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:InterlinedList.App.Views.Lists"
+    xmlns:vm="using:InterlinedList.Presentation.Lists"
+    Title="Resolve edit conflict"
+    PrimaryButtonText="Save"
+    SecondaryButtonText="Take all theirs"
+    CloseButtonText="Discard my change"
+    DefaultButton="Primary"
+    SecondaryButtonClick="OnTakeAllTheirs">
+
+    <ScrollViewer MaxHeight="560" MinWidth="560">
+        <StackPanel Spacing="12">
+            <TextBlock TextWrapping="Wrap" Text="Someone else changed these fields while you were editing. Choose what to keep for each one." />
+            <ItemsControl ItemsSource="{x:Bind Conflict.Items}" AutomationProperties.AutomationId="ConflictFields">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:FieldConflictViewModel">
+                        <StackPanel Spacing="6" Padding="0,8" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
+                            <TextBlock Text="{x:Bind Label}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="Before" Style="{StaticResource CaptionTextBlockStyle}" />
+                                    <TextBlock Text="{x:Bind BaseText}" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1">
+                                    <RadioButton Content="Keep mine" IsChecked="{x:Bind KeepMine, Mode=TwoWay}" AutomationProperties.Name="{x:Bind Label}" />
+                                    <TextBlock Text="{x:Bind MineText}" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <RadioButton Content="Take theirs" IsChecked="{x:Bind TakeTheirs, Mode=TwoWay}" />
+                                    <TextBlock Text="{x:Bind TheirsText}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Grid>
+                            <RadioButton Content="Merge" IsChecked="{x:Bind Merge, Mode=TwoWay}" Visibility="{x:Bind local:ListsXaml.Visible(CanMerge)}" />
+                            <TextBox Text="{x:Bind MergedText, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="60"
+                                     Visibility="{x:Bind local:ListsXaml.Visible(Merge), Mode=OneWay}" AutomationProperties.Name="Merged text" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </ScrollViewer>
+</ContentDialog>

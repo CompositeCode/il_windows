@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ContentDialog
+    x:Class="InterlinedList.App.Views.Lists.FieldsEditorDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:InterlinedList.App.Views.Lists"
+    xmlns:models="using:InterlinedList.Core.Models"
+    xmlns:vm="using:InterlinedList.Presentation.Lists"
+    Title="Fields"
+    CloseButtonText="Done">
+
+    <ContentDialog.Resources>
+        <x:Double x:Key="ContentDialogMaxWidth">1100</x:Double>
+    </ContentDialog.Resources>
+
+    <Grid ColumnSpacing="16" MinWidth="900" MaxHeight="640">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="280" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Field list: drag to reorder, archive, archived section -->
+        <Grid RowSpacing="8">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <ListView x:Name="FieldList" ItemsSource="{x:Bind Editor.Fields}" SelectedItem="{x:Bind Editor.Selected, Mode=TwoWay}"
+                      CanReorderItems="True" AllowDrop="True" CanDragItems="True" DragItemsCompleted="OnFieldsReordered"
+                      AutomationProperties.AutomationId="FieldsList">
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="vm:FieldEditorViewModel">
+                        <Grid ColumnSpacing="4" AutomationProperties.Name="{x:Bind Label, Mode=OneWay}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="{x:Bind Label, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{x:Bind TypeLabel, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                <Button Click="OnUpClick" AutomationProperties.Name="Move up" Padding="4"><FontIcon Glyph="&#xE70E;" FontSize="10" /></Button>
+                                <Button Click="OnDownClick" AutomationProperties.Name="Move down" Padding="4"><FontIcon Glyph="&#xE70D;" FontSize="10" /></Button>
+                                <Button Click="OnArchiveClick" AutomationProperties.Name="Archive field" Padding="4"><FontIcon Glyph="&#xE7B8;" FontSize="10" /></Button>
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+            <Button Grid.Row="1" Content="Add field" Command="{x:Bind Editor.AddFieldCommand}" IsEnabled="{x:Bind Editor.CanAddField, Mode=OneWay}"
+                    HorizontalAlignment="Stretch" AutomationProperties.AutomationId="FieldsAdd" />
+            <Expander Grid.Row="2" Header="Archived fields" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                <ItemsControl ItemsSource="{x:Bind Editor.ArchivedFields}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="models:Field">
+                            <Grid Margin="0,2">
+                                <TextBlock Text="{x:Bind Label}" VerticalAlignment="Center" />
+                                <Button Content="Restore" HorizontalAlignment="Right" Click="OnRestoreClick" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Expander>
+        </Grid>
+
+        <!-- Editor -->
+        <ScrollViewer Grid.Column="1">
+            <StackPanel Spacing="12" Padding="0,0,16,0">
+                <InfoBar IsOpen="{x:Bind Editor.HasError, Mode=OneWay}" Severity="Error" Message="{x:Bind Editor.ErrorMessage, Mode=OneWay}" />
+                <InfoBar IsOpen="{x:Bind Editor.StatusMessage, Mode=OneWay, Converter={StaticResource NullToBool}}" Severity="Success" Message="{x:Bind Editor.StatusMessage, Mode=OneWay}" />
+                <InfoBar IsOpen="True" IsClosable="False" Severity="Informational" Message="GitHub-backed lists have a fixed set of fields."
+                         Visibility="{x:Bind local:ListsXaml.Visible(Editor.IsReadOnlySchema), Mode=OneWay}" />
+                <local:FieldEditorPanel Field="{x:Bind Editor.Selected, Mode=OneWay}" />
+                <InfoBar IsOpen="{x:Bind Editor.TypeCheckSummary, Mode=OneWay, Converter={StaticResource NullToBool}}" Severity="Warning" IsClosable="False"
+                         Title="Check rows" Message="{x:Bind Editor.TypeCheckSummary, Mode=OneWay}" AutomationProperties.AutomationId="TypeCheck" />
+                <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{x:Bind Editor.Selected, Mode=OneWay, Converter={StaticResource NullToVisibility}}">
+                    <Button Content="Check rows" Command="{x:Bind Editor.CheckRowsCommand}" ToolTipService.ToolTip="See which rows won't fit a new type (saves nothing)" />
+                    <Button Content="Save field" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind Editor.SaveCommand}"
+                            IsEnabled="{x:Bind local:ListsXaml.Not(Editor.IsReadOnlySchema), Mode=OneWay}" AutomationProperties.AutomationId="FieldsSave" />
+                </StackPanel>
+                <Expander Header="View schema JSON" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                    <StackPanel Spacing="8">
+                        <TextBox Text="{x:Bind Editor.SchemaJson, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" FontFamily="Consolas" MaxHeight="300"
+                                 TextWrapping="NoWrap" ScrollViewer.HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="Schema JSON" />
+                        <Button Content="Copy" Command="{x:Bind Editor.CopySchemaJsonCommand}" />
+                    </StackPanel>
+                </Expander>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</ContentDialog>
