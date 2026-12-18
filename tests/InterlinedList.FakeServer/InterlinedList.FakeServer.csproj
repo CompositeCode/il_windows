@@ -7,6 +7,13 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Yjs (y-crdt) for the fake documents API; native builds for linux-x64, osx-arm64/x64 and win-x64/arm64. -->
+    <PackageReference Include="YDotNet" />
+    <PackageReference Include="YDotNet.Native.Linux" />
+    <PackageReference Include="YDotNet.Native.MacOS" />
+    <PackageReference Include="YDotNet.Native.Win32" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\src\InterlinedList.Core\InterlinedList.Core.csproj" />
   </ItemGroup>
 </Project>

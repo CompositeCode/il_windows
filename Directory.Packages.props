@@ -22,5 +22,10 @@
     <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
     <PackageVersion Include="NSubstitute" Version="6.2.0" />
     <PackageVersion Include="FlaUI.UIA3" Version="5.0.0" />
+    <!-- Fake server only: merges Yjs updates for GET /v1/documents/{id}/state -->
+    <PackageVersion Include="YDotNet" Version="0.7.0" />
+    <PackageVersion Include="YDotNet.Native.Linux" Version="0.7.0" />
+    <PackageVersion Include="YDotNet.Native.MacOS" Version="0.7.0" />
+    <PackageVersion Include="YDotNet.Native.Win32" Version="0.7.0" />
   </ItemGroup>
 </Project>

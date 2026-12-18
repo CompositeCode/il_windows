@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ContentDialog
+    x:Class="InterlinedList.App.Views.Documents.PublishDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:docs="using:InterlinedList.Presentation.Documents"
+    Title="{x:Bind ViewModel.Title, Mode=OneWay}"
+    PrimaryButtonText="{x:Bind ViewModel.PrimaryButtonText, Mode=OneWay}"
+    CloseButtonText="Cancel"
+    DefaultButton="Primary"
+    PrimaryButtonClick="OnPublishClick"
+    SecondaryButtonClick="OnUnpublishClick">
+
+    <ScrollViewer MaxHeight="620">
+        <StackPanel Spacing="12" MinWidth="460" Padding="0,0,12,0">
+            <InfoBar IsOpen="True" IsClosable="False" Severity="Warning" Message="{x:Bind ViewModel.Warning, Mode=OneWay}" />
+            <InfoBar IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}" Severity="Error" IsClosable="False"
+                     Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" />
+
+            <TextBox Header="Address" PlaceholderText="lowercase-letters-and-numbers" MaxLength="120"
+                     Text="{x:Bind ViewModel.Slug, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                     AutomationProperties.AutomationId="PublishSlug" />
+            <TextBlock Text="{x:Bind ViewModel.SlugError, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
+                       Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                       Visibility="{x:Bind ViewModel.SlugError, Mode=OneWay, Converter={StaticResource NullToVisibility}}" />
+
+            <TextBox Header="Excerpt (up to 500 characters)" AcceptsReturn="True" TextWrapping="Wrap" MaxLength="500" MinHeight="72"
+                     Text="{x:Bind ViewModel.Excerpt, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+            <TextBlock Text="{x:Bind ViewModel.ExcerptError, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}"
+                       Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                       Visibility="{x:Bind ViewModel.ExcerptError, Mode=OneWay, Converter={StaticResource NullToVisibility}}" />
+
+            <TextBox Header="Tags (up to 10, separated by commas)" PlaceholderText="writing, travel"
+                     Text="{x:Bind ViewModel.TagsText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+            <TextBlock Text="{x:Bind ViewModel.TagsError, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}"
+                       Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                       Visibility="{x:Bind ViewModel.TagsError, Mode=OneWay, Converter={StaticResource NullToVisibility}}" />
+
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <CalendarDatePicker Header="Publish at (empty = now)" PlaceholderText="Now"
+                                    Date="{x:Bind ViewModel.PublishDate, Mode=TwoWay}" />
+                <TimePicker Header=" " SelectedTime="{x:Bind ViewModel.PublishTime, Mode=TwoWay}" />
+            </StackPanel>
+            <TextBlock Text="{x:Bind ViewModel.PublishAtError, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}"
+                       Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                       Visibility="{x:Bind ViewModel.PublishAtError, Mode=OneWay, Converter={StaticResource NullToVisibility}}" />
+
+            <!-- Hero image -->
+            <TextBlock Text="Hero image" Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <Image x:Name="HeroImage" MaxHeight="160" Stretch="Uniform" HorizontalAlignment="Left" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Content="Choose image…" Command="{x:Bind ViewModel.ChooseHeroImageCommand}" />
+                <Button Content="Remove" Command="{x:Bind ViewModel.RemoveHeroImageCommand}"
+                        Visibility="{x:Bind ViewModel.HeroMediaId, Mode=OneWay, Converter={StaticResource NullToVisibility}}" />
+            </StackPanel>
+            <ProgressBar Value="{x:Bind ViewModel.HeroProgress, Mode=OneWay}" Maximum="1"
+                         Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
+            <TextBox Header="Image description (alt text)" MaxLength="1500" TextWrapping="Wrap"
+                     Text="{x:Bind ViewModel.HeroAlt, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+
+            <!-- Announcement -->
+            <CheckBox Content="Post an announcement message" IsChecked="{x:Bind ViewModel.Announce, Mode=TwoWay}"
+                      AutomationProperties.AutomationId="PublishAnnounce" />
+            <StackPanel Spacing="8" Margin="28,0,0,0" Visibility="{x:Bind ViewModel.Announce, Mode=OneWay}">
+                <TextBox Header="Announcement text (optional; the post's link is added after it)" PlaceholderText="Defaults to the title"
+                         AcceptsReturn="True" TextWrapping="Wrap" MaxLength="1000"
+                         Text="{x:Bind ViewModel.AnnounceText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                <CheckBox Content="Cross-post the announcement to my connected accounts" IsChecked="{x:Bind ViewModel.CrossPost, Mode=TwoWay}"
+                          Visibility="{x:Bind ViewModel.HasTargets, Mode=OneWay}" />
+                <ItemsControl ItemsSource="{x:Bind ViewModel.Targets}" Margin="28,0,0,0" Visibility="{x:Bind ViewModel.CrossPost, Mode=OneWay}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="docs:AnnouncementTargetOption">
+                            <CheckBox Content="{x:Bind Label}" IsChecked="{x:Bind IsSelected, Mode=TwoWay}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <CheckBox Content="Put the link in the first comment on LinkedIn" Margin="28,0,0,0"
+                          IsChecked="{x:Bind ViewModel.LinkedInLinkAsFirstComment, Mode=TwoWay}"
+                          Visibility="{x:Bind ViewModel.ShowsLinkedInOption, Mode=OneWay}" />
+                <TextBlock Text="{x:Bind ViewModel.AnnounceError, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
+                           Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                           Visibility="{x:Bind ViewModel.AnnounceError, Mode=OneWay, Converter={StaticResource NullToVisibility}}" />
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</ContentDialog>

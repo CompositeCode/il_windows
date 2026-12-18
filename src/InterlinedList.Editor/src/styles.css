@@ -1,0 +1,248 @@
+:root {
+  --bg: #ffffff;
+  --fg: #1b1b1f;
+  --muted: #5f6368;
+  --border: #d0d4da;
+  --accent: #2563eb;
+  --code-bg: #f3f4f6;
+  --selection: rgba(37, 99, 235, 0.2);
+  --toolbar-bg: #f8f9fb;
+  color-scheme: light;
+  font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  font-size: 15px;
+}
+
+:root[data-theme='dark'] {
+  --bg: #1f1f23;
+  --fg: #e8e8ec;
+  --muted: #a0a4ab;
+  --border: #3a3d44;
+  --accent: #7aa7ff;
+  --code-bg: #2b2d33;
+  --selection: rgba(122, 167, 255, 0.3);
+  --toolbar-bg: #26272c;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--toolbar-bg);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+.toolbar[hidden] {
+  display: none;
+}
+
+.toolbar-group {
+  display: flex;
+  gap: 2px;
+}
+
+.toolbar button,
+.toolbar select {
+  font: inherit;
+  font-size: 13px;
+  color: var(--fg);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 3px 8px;
+  min-width: 30px;
+  cursor: pointer;
+}
+
+.toolbar select {
+  border-color: var(--border);
+  background: var(--bg);
+}
+
+.toolbar button:hover {
+  border-color: var(--border);
+}
+
+.toolbar button[aria-pressed='true'] {
+  background: var(--selection);
+}
+
+.toolbar button:focus-visible,
+.toolbar select:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.editor {
+  flex: 1;
+  overflow: auto;
+}
+
+.il-doc {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 24px 32px 120px;
+  outline: none;
+  line-height: 1.6;
+  min-height: 100%;
+}
+
+.il-doc ::selection {
+  background: var(--selection);
+}
+
+.il-doc a {
+  color: var(--accent);
+}
+
+.il-doc blockquote {
+  margin: 0;
+  padding-left: 14px;
+  border-left: 3px solid var(--border);
+  color: var(--muted);
+}
+
+.il-doc code {
+  background: var(--code-bg);
+  border-radius: 3px;
+  padding: 0 3px;
+  font-family: 'Cascadia Code', Consolas, monospace;
+  font-size: 0.92em;
+}
+
+.il-doc pre {
+  background: var(--code-bg);
+  border-radius: 6px;
+  padding: 10px 14px;
+  overflow-x: auto;
+}
+
+.il-doc pre code {
+  background: none;
+  padding: 0;
+}
+
+.il-doc img {
+  max-width: 100%;
+  height: auto;
+}
+
+.il-doc img.ProseMirror-selectednode {
+  outline: 2px solid var(--accent);
+}
+
+.il-doc hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 1.5em 0;
+}
+
+.il-doc table {
+  border-collapse: collapse;
+  margin: 1em 0;
+  table-layout: fixed;
+  width: 100%;
+}
+
+.il-doc th,
+.il-doc td {
+  border: 1px solid var(--border);
+  padding: 4px 8px;
+  vertical-align: top;
+  position: relative;
+}
+
+.il-doc th {
+  background: var(--code-bg);
+  font-weight: 600;
+  text-align: left;
+}
+
+.il-doc .selectedCell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--selection);
+  pointer-events: none;
+}
+
+.il-doc ul[data-type='taskList'] {
+  list-style: none;
+  padding-left: 4px;
+}
+
+.il-doc ul[data-type='taskList'] li {
+  display: flex;
+  gap: 8px;
+}
+
+.il-doc ul[data-type='taskList'] li > label {
+  flex: 0 0 auto;
+  user-select: none;
+}
+
+.il-doc ul[data-type='taskList'] li > div {
+  flex: 1 1 auto;
+}
+
+.il-embed {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 12px;
+  margin: 1em 0;
+}
+
+/* Others' carets (CollaborationCaret). */
+.collaboration-carets__caret {
+  border-left: 1px solid;
+  border-right: 1px solid;
+  margin-left: -1px;
+  margin-right: -1px;
+  pointer-events: none;
+  position: relative;
+  word-break: normal;
+}
+
+.collaboration-carets__label {
+  border-radius: 3px 3px 3px 0;
+  color: #0d0d0d;
+  font-size: 11px;
+  font-weight: 600;
+  left: -1px;
+  line-height: normal;
+  padding: 1px 4px;
+  position: absolute;
+  top: -1.4em;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.ProseMirror-gapcursor:after {
+  border-top: 1px solid var(--fg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
