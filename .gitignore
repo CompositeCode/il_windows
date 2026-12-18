@@ -149,7 +149,7 @@ ipch/
 *.sap
 
 # Visual Studio Trace Files
-*.e2e
+# (*.e2e from the Visual Studio template removed: it matches tests/InterlinedList.E2E on case-insensitive file systems)
 
 # TFS 2012 Local Workspace
 $tf/
@@ -434,3 +434,6 @@ src/InterlinedList.Editor/dist/
 
 # Local test output
 TestResults/
+
+# Agent worktrees
+.claude/worktrees/
