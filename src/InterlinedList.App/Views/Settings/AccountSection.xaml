@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="InterlinedList.App.Views.SettingsSections.AccountSection"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:acs="using:InterlinedList.Presentation.AccountSettings"
+    xmlns:auth="using:InterlinedList.Api.Auth">
+    <ScrollViewer>
+        <StackPanel Margin="{StaticResource PageMargin}" MaxWidth="{StaticResource ReadingWidth}" HorizontalAlignment="Left" Spacing="16">
+            <TextBlock Text="Account" Style="{StaticResource SubtitleTextBlockStyle}" />
+
+            <InfoBar IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}" Severity="Error" IsClosable="False"
+                     Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" AutomationProperties.AutomationId="AccountError" />
+            <InfoBar IsOpen="{x:Bind ViewModel.SavedText, Mode=OneWay, Converter={StaticResource NullToBool}}" Severity="Success"
+                     Message="{x:Bind ViewModel.SavedText, Mode=OneWay}" AutomationProperties.AutomationId="AccountSaved" />
+            <InfoBar IsOpen="{x:Bind ViewModel.StatusMessage, Mode=OneWay, Converter={StaticResource NullToBool}}" Severity="Informational"
+                     Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}" />
+            <InfoBar IsOpen="{x:Bind ViewModel.NeedsSignInAgain, Mode=OneWay}" Severity="Warning" IsClosable="False" Title="Sign in again"
+                     Message="For account changes, sign in again. The rest of the app keeps working." AutomationProperties.AutomationId="AccountSignInAgain">
+                <InfoBar.ActionButton>
+                    <Button Content="Sign in again" Command="{x:Bind ViewModel.SignInAgainCommand}" />
+                </InfoBar.ActionButton>
+            </InfoBar>
+            <ProgressRing IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}" HorizontalAlignment="Left" />
+
+            <!-- Standing -->
+            <StackPanel Spacing="4">
+                <TextBlock Text="Account standing" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock Text="{x:Bind ViewModel.StandingText, Mode=OneWay}" TextWrapping="Wrap" />
+            </StackPanel>
+
+            <!-- Email -->
+            <StackPanel Spacing="8">
+                <TextBlock Text="Email" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock>
+                    <Run Text="{x:Bind ViewModel.Email, Mode=OneWay}" />
+                </TextBlock>
+                <TextBlock Text="Not verified yet — check your inbox." Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                           Visibility="{x:Bind ViewModel.EmailVerified, Mode=OneWay, Converter={StaticResource InverseBoolToVisibility}}" />
+                <TextBlock Visibility="{x:Bind ViewModel.PendingEmail, Mode=OneWay, Converter={StaticResource NullToVisibility}}" TextWrapping="Wrap">
+                    <Run Text="Waiting for you to confirm " /><Run Text="{x:Bind ViewModel.PendingEmail, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="." />
+                </TextBlock>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBox PlaceholderText="New email address" Width="280" InputScope="EmailSmtpAddress"
+                             Text="{x:Bind ViewModel.NewEmail, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.AutomationId="NewEmail" />
+                    <Button Content="Change email" Command="{x:Bind ViewModel.ChangeEmailCommand}" AutomationProperties.AutomationId="ChangeEmail" />
+                </StackPanel>
+                <HyperlinkButton Content="Resend verification email" Command="{x:Bind ViewModel.ResendVerificationCommand}" Padding="0"
+                                 AutomationProperties.AutomationId="ResendVerification" />
+            </StackPanel>
+
+            <!-- Password -->
+            <StackPanel Spacing="8">
+                <TextBlock Text="Change password" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <PasswordBox Header="Current password" Password="{x:Bind ViewModel.CurrentPassword, Mode=TwoWay}" Width="320" HorizontalAlignment="Left"
+                             AutomationProperties.AutomationId="CurrentPassword" />
+                <PasswordBox Header="New password (12–128 characters)" Password="{x:Bind ViewModel.NewPassword, Mode=TwoWay}" Width="320" HorizontalAlignment="Left"
+                             AutomationProperties.AutomationId="NewPassword" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <ProgressBar Width="120" Maximum="4" Value="{x:Bind ViewModel.PasswordStrength, Mode=OneWay}" VerticalAlignment="Center"
+                                 AutomationProperties.Name="Password strength" />
+                    <TextBlock Text="{x:Bind ViewModel.PasswordStrengthText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" />
+                </StackPanel>
+                <PasswordBox Header="Confirm new password" Password="{x:Bind ViewModel.ConfirmPassword, Mode=TwoWay}" Width="320" HorizontalAlignment="Left"
+                             AutomationProperties.AutomationId="ConfirmPassword" />
+                <Button Content="Change password" Command="{x:Bind ViewModel.ChangePasswordCommand}" AutomationProperties.AutomationId="ChangePassword" />
+            </StackPanel>
+
+            <!-- Two-factor -->
+            <StackPanel Spacing="8">
+                <TextBlock Text="Two-factor authentication" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock Text="{x:Bind ViewModel.MfaStatusText, Mode=OneWay}" AutomationProperties.AutomationId="MfaStatus" />
+                <Button Content="Set up authenticator app" Command="{x:Bind ViewModel.StartTwoFactorSetupCommand}"
+                        AutomationProperties.AutomationId="SetUpTwoFactor" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBox PlaceholderText="Code or recovery code" Width="220"
+                             Text="{x:Bind ViewModel.DisableCode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.AutomationId="DisableCode" />
+                    <Button Content="Turn off" Command="{x:Bind ViewModel.DisableTwoFactorCommand}" AutomationProperties.AutomationId="DisableTwoFactor" />
+                </StackPanel>
+            </StackPanel>
+
+            <!-- Sessions -->
+            <StackPanel Spacing="8">
+                <TextBlock Text="Where you're signed in" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <ListView ItemsSource="{x:Bind ViewModel.Sessions}" SelectionMode="None" AutomationProperties.AutomationId="Sessions">
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="acs:SessionItem">
+                            <Grid ColumnSpacing="8" Padding="0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="{x:Bind Display}" />
+                                    <TextBlock Style="{StaticResource CaptionTextBlockStyle}">
+                                        <Run Text="{x:Bind Location}" /><Run Text=" · last used " /><Run Text="{x:Bind LastUsed}" />
+                                    </TextBlock>
+                                </StackPanel>
+                                <Button Grid.Column="1" Content="Sign out" Click="OnRevokeSession" IsEnabled="{x:Bind CanRevoke}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+                <TextBlock Text="InterlinedList apps" Style="{StaticResource CaptionTextBlockStyle}" />
+                <ListView ItemsSource="{x:Bind ViewModel.Devices}" SelectionMode="None">
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="acs:SessionItem">
+                            <TextBlock Text="{x:Bind Device}" />
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+                <Button Content="Sign out all other sessions" Command="{x:Bind ViewModel.RevokeAllOtherSessionsCommand}"
+                        AutomationProperties.AutomationId="RevokeAllSessions" />
+            </StackPanel>
+
+            <!-- Accounts on this device -->
+            <StackPanel Spacing="8">
+                <TextBlock Text="Accounts on this PC (up to 5)" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <ListView ItemsSource="{x:Bind ViewModel.Accounts}" SelectionMode="None" AutomationProperties.AutomationId="DeviceAccounts">
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="auth:AccountSession">
+                            <Grid ColumnSpacing="8" Padding="0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock VerticalAlignment="Center">
+                                    <Run Text="{x:Bind DisplayName}" /><Run Text=" @" /><Run Text="{x:Bind Handle}" />
+                                </TextBlock>
+                                <Button Grid.Column="1" Content="Switch" Click="OnSwitchAccount" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="Add account" Command="{x:Bind ViewModel.AddAccountCommand}" AutomationProperties.AutomationId="AddAccount" />
+                    <Button Content="Sign out of this account" Command="{x:Bind ViewModel.SignOutCommand}" AutomationProperties.AutomationId="SignOutAccount" />
+                </StackPanel>
+            </StackPanel>
+
+            <!-- Delete -->
+            <StackPanel Spacing="8">
+                <TextBlock Text="Delete account" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock Text="{x:Bind ViewModel.DeletionExplanationText}" TextWrapping="Wrap" />
+                <InfoBar IsOpen="{x:Bind ViewModel.IsDeletionScheduled, Mode=OneWay}" Severity="Warning" IsClosable="False"
+                         Message="{x:Bind ViewModel.DeletionText, Mode=OneWay}" AutomationProperties.AutomationId="DeletionScheduled">
+                    <InfoBar.ActionButton>
+                        <Button Content="Cancel deletion" Command="{x:Bind ViewModel.CancelDeletionCommand}" AutomationProperties.AutomationId="CancelDeletion" />
+                    </InfoBar.ActionButton>
+                </InfoBar>
+                <Button Content="Delete account…" Command="{x:Bind ViewModel.DeleteAccountCommand}" AutomationProperties.AutomationId="DeleteAccount"
+                        Background="{ThemeResource SystemFillColorCriticalBackgroundBrush}" />
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

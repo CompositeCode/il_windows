@@ -22,7 +22,11 @@ public abstract record AppRoute
     public sealed record Conversation(string ConversationId) : AppRoute;
     public sealed record Page(string Name) : AppRoute;
     public sealed record Search(string Query) : AppRoute;
-    public sealed record OAuthCallback(string Provider, string? Code, string? State, string? Error) : AppRoute;
+    public sealed record OAuthCallback(string Provider, string? Code, string? State, string? Error) : AppRoute
+    {
+        /// <summary>Bluesky's authorization server (<c>iss</c>, RFC 9207), handed back with the code.</summary>
+        public string? Iss { get; init; }
+    }
     public sealed record External(Uri Uri) : AppRoute;
 }
 
@@ -43,7 +47,7 @@ public static partial class LinkRouter
             {
                 var q = Query(uri.Query);
                 return new AppRoute.OAuthCallback(uri.AbsolutePath.Trim('/'), q.GetValueOrDefault("code"),
-                    q.GetValueOrDefault("state"), q.GetValueOrDefault("error"));
+                    q.GetValueOrDefault("state"), q.GetValueOrDefault("error")) { Iss = q.GetValueOrDefault("iss") };
             }
             return null;
         }

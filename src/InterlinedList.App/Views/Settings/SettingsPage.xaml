@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<local:SettingsPageBase
+    x:Class="InterlinedList.App.Views.SettingsSections.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:InterlinedList.App.Views.SettingsSections"
+    AutomationProperties.AutomationId="SettingsPage">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <TextBlock Text="Settings" Style="{StaticResource TitleTextBlockStyle}" Margin="24,16,24,8" />
+        <NavigationView x:Name="SectionNav"
+                        Grid.Row="1"
+                        PaneDisplayMode="Left"
+                        IsBackButtonVisible="Collapsed"
+                        IsSettingsVisible="False"
+                        IsPaneToggleButtonVisible="False"
+                        OpenPaneLength="220"
+                        SelectionChanged="OnSectionSelectionChanged"
+                        AutomationProperties.AutomationId="SettingsSections"
+                        AutomationProperties.Name="Settings sections">
+            <ContentControl x:Name="SectionHost"
+                            HorizontalContentAlignment="Stretch"
+                            VerticalContentAlignment="Stretch"
+                            IsTabStop="False" />
+        </NavigationView>
+    </Grid>
+</local:SettingsPageBase>

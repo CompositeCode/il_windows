@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="InterlinedList.App.Views.SettingsSections.AppSection"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer>
+        <StackPanel Margin="{StaticResource PageMargin}" MaxWidth="{StaticResource ReadingWidth}" HorizontalAlignment="Left" Spacing="16">
+            <TextBlock Text="App" Style="{StaticResource SubtitleTextBlockStyle}" />
+            <InfoBar IsOpen="{x:Bind ViewModel.SavedText, Mode=OneWay, Converter={StaticResource NullToBool}}" Severity="Success"
+                     Message="{x:Bind ViewModel.SavedText, Mode=OneWay}" AutomationProperties.AutomationId="AppSaved" />
+
+            <StackPanel Spacing="8">
+                <TextBlock Text="Storage on this PC" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <Button Content="Clear local cache" Command="{x:Bind ViewModel.ClearCacheCommand}" AutomationProperties.AutomationId="ClearCache" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="Open logs folder" Command="{x:Bind ViewModel.OpenLogsFolderCommand}" AutomationProperties.AutomationId="OpenLogs" />
+                    <TextBlock Text="{x:Bind ViewModel.LogsFolder}" VerticalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}"
+                               IsTextSelectionEnabled="True" />
+                </StackPanel>
+            </StackPanel>
+
+            <StackPanel Spacing="8">
+                <TextBlock Text="Before you uninstall" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock TextWrapping="Wrap"
+                           Text="Uninstalling keeps your cache, logs and sign-ins on this PC. To remove them, sign out of every account and remove local data first." />
+                <Button Content="Sign out of all accounts and remove local data" Command="{x:Bind ViewModel.SignOutAllAndRemoveDataCommand}"
+                        AutomationProperties.AutomationId="RemoveLocalData" />
+                <ProgressRing IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}" HorizontalAlignment="Left" />
+            </StackPanel>
+
+            <StackPanel Spacing="8">
+                <TextBlock Text="About" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock Text="{x:Bind ViewModel.AboutText}" TextWrapping="Wrap" IsTextSelectionEnabled="True" AutomationProperties.AutomationId="About" />
+                <HyperlinkButton Content="Help Center" Command="{x:Bind ViewModel.OpenHelpCommand}" Padding="0" />
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

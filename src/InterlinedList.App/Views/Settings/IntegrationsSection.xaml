@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="InterlinedList.App.Views.SettingsSections.IntegrationsSection"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:acs="using:InterlinedList.Presentation.AccountSettings">
+    <ScrollViewer>
+        <StackPanel Margin="{StaticResource PageMargin}" MaxWidth="{StaticResource ReadingWidth}" HorizontalAlignment="Left" Spacing="16">
+            <TextBlock Text="Integrations" Style="{StaticResource SubtitleTextBlockStyle}" />
+            <TextBlock Text="{x:Bind ViewModel.SignInNoteText}" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" />
+
+            <InfoBar IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}" Severity="Error" IsClosable="False"
+                     Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" AutomationProperties.AutomationId="IntegrationsError" />
+            <InfoBar IsOpen="{x:Bind ViewModel.SavedText, Mode=OneWay, Converter={StaticResource NullToBool}}" Severity="Success"
+                     Message="{x:Bind ViewModel.SavedText, Mode=OneWay}" AutomationProperties.AutomationId="IntegrationsSaved" />
+            <InfoBar IsOpen="{x:Bind ViewModel.IsLinking, Mode=OneWay}" Severity="Informational" IsClosable="False"
+                     Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}" AutomationProperties.AutomationId="LinkingStatus">
+                <InfoBar.ActionButton>
+                    <Button Content="Cancel" Command="{x:Bind ViewModel.CancelLinkingCommand}" />
+                </InfoBar.ActionButton>
+            </InfoBar>
+            <ProgressRing IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}" HorizontalAlignment="Left" />
+
+            <!-- Connected -->
+            <ListView ItemsSource="{x:Bind ViewModel.Accounts}" SelectionMode="None" AutomationProperties.AutomationId="ConnectedAccounts">
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="acs:IntegrationItem">
+                        <Grid ColumnSpacing="12" Padding="0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock>
+                                    <Run Text="{x:Bind Name}" FontWeight="SemiBold" /><Run Text=" · " /><Run Text="{x:Bind PlatformName}" />
+                                </TextBlock>
+                                <TextBlock Text="{x:Bind Handle}" Style="{StaticResource CaptionTextBlockStyle}" />
+                                <TextBlock Text="{x:Bind HealthText}" Style="{StaticResource CaptionTextBlockStyle}" />
+                                <TextBlock Text="Default" Style="{StaticResource CaptionTextBlockStyle}"
+                                           Visibility="{x:Bind IsDefault, Converter={StaticResource BoolToVisibility}}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                <Button Content="Reconnect" Click="OnReconnect" Tag="{x:Bind Id}" Style="{StaticResource AccentButtonStyle}"
+                                        Visibility="{x:Bind NeedsReconnect, Converter={StaticResource BoolToVisibility}}" />
+                                <Button Content="Verify" Click="OnVerify" Tag="{x:Bind Id}" />
+                                <DropDownButton Content="More" AutomationProperties.Name="More actions">
+                                    <DropDownButton.Flyout>
+                                        <MenuFlyout>
+                                            <MenuFlyoutItem Text="Make default" Click="OnMakeDefault" Tag="{x:Bind Id}" />
+                                            <MenuFlyoutItem Text="Label…" Click="OnRename" Tag="{x:Bind Id}" />
+                                            <MenuFlyoutItem Text="Reconnect" Click="OnReconnect" Tag="{x:Bind Id}" />
+                                            <MenuFlyoutSeparator />
+                                            <MenuFlyoutItem Text="Disconnect" Click="OnDisconnect" Tag="{x:Bind Id}" />
+                                        </MenuFlyout>
+                                    </DropDownButton.Flyout>
+                                </DropDownButton>
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+
+            <!-- Connect -->
+            <StackPanel Spacing="8">
+                <TextBlock Text="Connect an account" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <ItemsControl ItemsSource="{x:Bind ViewModel.ProviderItems}" AutomationProperties.AutomationId="ConnectProviders">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" Spacing="8" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="acs:LinkProviderItem">
+                            <Button Content="{x:Bind Name}" Click="OnConnect" AutomationProperties.AutomationId="{x:Bind Provider}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="Connecting opens your browser to sign in to the network, then brings you back here."
+                           Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
+            </StackPanel>
+
+            <!-- LinkedIn -->
+            <StackPanel Spacing="8" Visibility="{x:Bind ViewModel.HasLinkedIn, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Text="LinkedIn profile and company pages" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock Text="Ticked targets are preselected when you cross-post to LinkedIn." Style="{StaticResource CaptionTextBlockStyle}" />
+                <ItemsControl ItemsSource="{x:Bind ViewModel.LinkedInTargets}" AutomationProperties.AutomationId="LinkedInTargets">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="acs:LinkedInTargetItem">
+                            <CheckBox IsChecked="{x:Bind IsDefault, Mode=TwoWay}">
+                                <TextBlock>
+                                    <Run Text="{x:Bind Name}" /><Run Text=" · " /><Run Text="{x:Bind Kind}" />
+                                </TextBlock>
+                            </CheckBox>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="Save default targets" Command="{x:Bind ViewModel.SaveLinkedInDefaultsCommand}" AutomationProperties.AutomationId="SaveLinkedInDefaults" />
+                    <Button Content="Sync company pages" Command="{x:Bind ViewModel.SyncLinkedInPagesCommand}" AutomationProperties.AutomationId="SyncLinkedInPages" />
+                </StackPanel>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

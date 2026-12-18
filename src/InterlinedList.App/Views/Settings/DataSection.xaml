@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="InterlinedList.App.Views.SettingsSections.DataSection"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:acs="using:InterlinedList.Presentation.AccountSettings">
+    <ScrollViewer>
+        <StackPanel Margin="{StaticResource PageMargin}" MaxWidth="{StaticResource ReadingWidth}" HorizontalAlignment="Left" Spacing="16">
+            <TextBlock Text="Data" Style="{StaticResource SubtitleTextBlockStyle}" />
+
+            <InfoBar IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}" Severity="Error" IsClosable="False"
+                     Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" AutomationProperties.AutomationId="DataError" />
+            <InfoBar IsOpen="{x:Bind ViewModel.StatusMessage, Mode=OneWay, Converter={StaticResource NullToBool}}" Severity="Success"
+                     Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}" />
+
+            <!-- Export -->
+            <StackPanel Spacing="8">
+                <TextBlock Text="Export" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock Text="What to include" Style="{StaticResource CaptionTextBlockStyle}" />
+                <ItemsControl ItemsSource="{x:Bind ViewModel.ExportKinds}" AutomationProperties.AutomationId="ExportKinds">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="acs:ExportKindOption">
+                            <CheckBox Content="{x:Bind Display, Mode=OneWay}" IsChecked="{x:Bind IsSelected, Mode=TwoWay}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <RadioButtons x:Name="FormatRadios" Header="Format" MaxColumns="3" AutomationProperties.AutomationId="ExportFormat" />
+                <TextBlock Text="Markdown isn't available for Follows or Bookmarks." Style="{StaticResource CaptionTextBlockStyle}"
+                           Visibility="{x:Bind ViewModel.IsMarkdownAllowed, Mode=OneWay, Converter={StaticResource InverseBoolToVisibility}}" />
+                <RadioButtons x:Name="ScopeRadios" Header="Scope" MaxColumns="3" AutomationProperties.AutomationId="ExportScope" />
+                <CheckBox Content="Also include my SubstratalApps account data" IsChecked="{x:Bind ViewModel.IncludePlatformBundle, Mode=TwoWay}"
+                          AutomationProperties.AutomationId="IncludePlatformBundle" />
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <Button Content="Start export" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind ViewModel.StartExportCommand}"
+                            IsEnabled="{x:Bind ViewModel.CanStartExport, Mode=OneWay}" AutomationProperties.AutomationId="StartExport" />
+                    <TextBlock Text="{x:Bind ViewModel.ExportStatus, Mode=OneWay}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"
+                               AutomationProperties.AutomationId="ExportStatus" />
+                </StackPanel>
+
+                <TextBlock Text="Recent exports (kept 7 days)" Style="{StaticResource CaptionTextBlockStyle}" />
+                <ListView ItemsSource="{x:Bind ViewModel.Exports}" SelectionMode="None" AutomationProperties.AutomationId="RecentExports">
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="acs:ExportItem">
+                            <Grid ColumnSpacing="8" Padding="0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="{x:Bind Title}" />
+                                    <TextBlock Text="{x:Bind Detail}" Style="{StaticResource CaptionTextBlockStyle}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                    <Button Content="Download" Click="OnDownload" IsEnabled="{x:Bind IsReady}" />
+                                    <Button Content="Get link" Click="OnGetLink" IsEnabled="{x:Bind IsReady}" />
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+            </StackPanel>
+
+            <!-- Import -->
+            <StackPanel Spacing="8">
+                <TextBlock Text="Import" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock Text="{x:Bind ViewModel.ImportPrivacyNoteText}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
+                <ItemsControl ItemsSource="{x:Bind ViewModel.ImportKindItems}" AutomationProperties.AutomationId="ImportKinds">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="acs:ImportKind">
+                            <Grid ColumnSpacing="8" Padding="0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="{x:Bind Label}" />
+                                    <TextBlock Text="{x:Bind Description}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <Button Grid.Column="1" Content="Choose file…" Click="OnImport" VerticalAlignment="Center"
+                                        AutomationProperties.AutomationId="{x:Bind Kind}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <ProgressBar Maximum="1" Value="{x:Bind ViewModel.ImportProgress, Mode=OneWay}"
+                             Visibility="{x:Bind ViewModel.IsImporting, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                <TextBlock Text="{x:Bind ViewModel.ImportStatus, Mode=OneWay}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                           AutomationProperties.AutomationId="ImportStatus" />
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

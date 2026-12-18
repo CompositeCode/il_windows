@@ -18,6 +18,8 @@ public sealed class FakeUser
     public string Plan { get; set; } = "free";
     public string Standing { get; set; } = "active";
     public bool IsPrivate { get; set; }
+    public string? AvatarUrl { get; set; }
+    public string? HeaderUrl { get; set; }
     public DateTimeOffset? HandleChangedAt { get; set; }
     public Dictionary<string, object?> AppSettings { get; } = new();
     public Dictionary<string, object?> GlobalSettings { get; } = new() { ["locale"] = "en-US", ["timezone"] = "America/Denver", ["theme"] = "system" };

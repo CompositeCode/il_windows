@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="InterlinedList.App.Views.SettingsSections.ProfileSection"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:acs="using:InterlinedList.Presentation.AccountSettings">
+    <ScrollViewer>
+        <StackPanel Margin="{StaticResource PageMargin}" MaxWidth="{StaticResource ReadingWidth}" HorizontalAlignment="Left" Spacing="16">
+            <TextBlock Text="Profile" Style="{StaticResource SubtitleTextBlockStyle}" />
+
+            <InfoBar IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}" Severity="Error" IsClosable="False"
+                     Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" AutomationProperties.AutomationId="ProfileError" />
+            <InfoBar IsOpen="{x:Bind ViewModel.SavedText, Mode=OneWay, Converter={StaticResource NullToBool}}" Severity="Success"
+                     Message="{x:Bind ViewModel.SavedText, Mode=OneWay}" AutomationProperties.AutomationId="ProfileSaved" />
+            <InfoBar IsOpen="{x:Bind ViewModel.NeedsSignInAgain, Mode=OneWay}" Severity="Warning" IsClosable="False" Title="Sign in again">
+                <InfoBar.ActionButton>
+                    <Button Content="Sign in again" Command="{x:Bind ViewModel.SignInAgainCommand}" />
+                </InfoBar.ActionButton>
+            </InfoBar>
+            <ProgressRing IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}" HorizontalAlignment="Left" />
+
+            <!-- Avatar -->
+            <StackPanel Orientation="Horizontal" Spacing="16">
+                <PersonPicture x:Name="AvatarPicture" Width="72" Height="72" DisplayName="{x:Bind ViewModel.DisplayName, Mode=OneWay}" />
+                <StackPanel Spacing="8" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="Change avatar" Command="{x:Bind ViewModel.ChangeAvatarCommand}" AutomationProperties.AutomationId="ChangeAvatar" />
+                        <Button Content="From a web address" Command="{x:Bind ViewModel.AvatarFromUrlCommand}" AutomationProperties.AutomationId="AvatarFromUrl" />
+                        <Button Content="Remove" Command="{x:Bind ViewModel.RemoveAvatarCommand}" AutomationProperties.AutomationId="RemoveAvatar" />
+                    </StackPanel>
+                    <TextBlock Text="PNG, JPEG or WebP, up to 2 MB. Your avatar is shared with every SubstratalApps app."
+                               Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
+                </StackPanel>
+            </StackPanel>
+            <ProgressBar Maximum="1" Value="{x:Bind ViewModel.UploadProgress, Mode=OneWay}"
+                         Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+
+            <!-- Header -->
+            <StackPanel Spacing="8" Visibility="{x:Bind ViewModel.ShowHeaderUpload, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Text="Header image" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <Border CornerRadius="8" Height="120" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+                    <Image x:Name="HeaderImage" Stretch="UniformToFill" AutomationProperties.Name="Profile header" />
+                </Border>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="Upload header" Command="{x:Bind ViewModel.UploadHeaderCommand}" AutomationProperties.AutomationId="UploadHeader" />
+                    <Button Content="Remove header" Command="{x:Bind ViewModel.RemoveHeaderCommand}" AutomationProperties.AutomationId="RemoveHeader" />
+                </StackPanel>
+            </StackPanel>
+
+            <!-- Display name (SubstratalApps) -->
+            <StackPanel Spacing="4">
+                <TextBox Header="Display name" Text="{x:Bind ViewModel.DisplayName, Mode=OneWay}" IsReadOnly="True"
+                         AutomationProperties.AutomationId="DisplayName" />
+                <TextBlock Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
+                           Text="Your display name belongs to your SubstratalApps account, so it's changed there and shows in every SubstratalApps app." />
+                <HyperlinkButton Content="Change it on the web" Command="{x:Bind ViewModel.EditDisplayNameOnWebCommand}" Padding="0" />
+            </StackPanel>
+
+            <!-- Bio -->
+            <StackPanel Spacing="4">
+                <TextBox Header="Bio (Markdown)" Text="{x:Bind ViewModel.Bio, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                         AcceptsReturn="True" TextWrapping="Wrap" MinHeight="96" MaxLength="500" AutomationProperties.AutomationId="Bio" />
+                <TextBlock Style="{StaticResource CaptionTextBlockStyle}">
+                    <Run Text="{x:Bind ViewModel.BioRemainingText, Mode=OneWay}" />
+                </TextBlock>
+                <TextBlock Text="Preview" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.7" />
+                <TextBlock Text="{x:Bind ViewModel.BioPreview, Mode=OneWay}" TextWrapping="Wrap" AutomationProperties.AutomationId="BioPreview" />
+            </StackPanel>
+
+            <!-- Links -->
+            <StackPanel Spacing="8">
+                <TextBlock Text="Links (up to 4)" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <ItemsControl ItemsSource="{x:Bind ViewModel.Links}" AutomationProperties.AutomationId="ProfileLinks">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="acs:ProfileLinkItem">
+                            <Grid ColumnSpacing="8" Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="2*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox PlaceholderText="https://…" Text="{x:Bind Url, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                         InputScope="Url" AutomationProperties.Name="Link address" />
+                                <TextBox Grid.Column="1" PlaceholderText="Label" MaxLength="60"
+                                         Text="{x:Bind Label, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Link label" />
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
+                                    <Button Click="OnMoveLinkUp" ToolTipService.ToolTip="Move up" AutomationProperties.Name="Move up">
+                                        <FontIcon Glyph="&#xE70E;" FontSize="12" />
+                                    </Button>
+                                    <Button Click="OnMoveLinkDown" ToolTipService.ToolTip="Move down" AutomationProperties.Name="Move down">
+                                        <FontIcon Glyph="&#xE70D;" FontSize="12" />
+                                    </Button>
+                                    <Button Click="OnRemoveLink" ToolTipService.ToolTip="Remove" AutomationProperties.Name="Remove link">
+                                        <FontIcon Glyph="&#xE74D;" FontSize="12" />
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button Content="Add link" Command="{x:Bind ViewModel.AddLinkCommand}" IsEnabled="{x:Bind ViewModel.CanAddLink, Mode=OneWay}"
+                        AutomationProperties.AutomationId="AddLink" />
+            </StackPanel>
+
+            <TextBox Header="Pronouns" Text="{x:Bind ViewModel.Pronouns, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" MaxLength="40"
+                     AutomationProperties.AutomationId="Pronouns" />
+            <TextBox Header="Location" Text="{x:Bind ViewModel.Location, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" MaxLength="100"
+                     AutomationProperties.AutomationId="Location" />
+
+            <!-- Pinned -->
+            <StackPanel Spacing="8">
+                <TextBlock Text="Pinned (up to 3 messages, lists or documents)" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <ListView ItemsSource="{x:Bind ViewModel.Pinned}" SelectionMode="None" AutomationProperties.AutomationId="PinnedItems">
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="acs:PinnedItem">
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{x:Bind Display}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                                    <Button Click="OnMovePinnedUp" AutomationProperties.Name="Move up"><FontIcon Glyph="&#xE70E;" FontSize="12" /></Button>
+                                    <Button Click="OnMovePinnedDown" AutomationProperties.Name="Move down"><FontIcon Glyph="&#xE70D;" FontSize="12" /></Button>
+                                    <Button Click="OnRemovePinned" AutomationProperties.Name="Unpin"><FontIcon Glyph="&#xE77A;" FontSize="12" /></Button>
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+                <Button Content="Pin an item" Command="{x:Bind ViewModel.AddPinnedCommand}" IsEnabled="{x:Bind ViewModel.CanAddPinned, Mode=OneWay}"
+                        AutomationProperties.AutomationId="AddPinned" />
+            </StackPanel>
+
+            <Button Content="Save profile" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind ViewModel.SaveProfileCommand}"
+                    AutomationProperties.AutomationId="SaveProfile" />
+
+            <!-- Handle -->
+            <StackPanel Spacing="8" Margin="0,16,0,0">
+                <TextBlock Text="Handle" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock>
+                    <Run Text="Your handle is @" /><Run Text="{x:Bind ViewModel.Handle, Mode=OneWay}" FontWeight="SemiBold" />
+                </TextBlock>
+                <TextBox Header="New handle" PlaceholderText="3–30 letters, numbers or underscores" MaxLength="31"
+                         Text="{x:Bind ViewModel.NewHandle, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                         IsEnabled="{x:Bind ViewModel.CanChangeHandle, Mode=OneWay}" AutomationProperties.AutomationId="NewHandle" />
+                <TextBlock Text="{x:Bind ViewModel.HandleStatus, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}"
+                           AutomationProperties.AutomationId="HandleStatus" AutomationProperties.LiveSetting="Polite" />
+                <TextBlock Text="{x:Bind ViewModel.HandleRuleText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
+                <Button Content="Change handle" Command="{x:Bind ViewModel.ChangeHandleCommand}"
+                        IsEnabled="{x:Bind ViewModel.HandleAvailable, Mode=OneWay}" AutomationProperties.AutomationId="ChangeHandle" />
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

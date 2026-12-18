@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="InterlinedList.App.Views.SettingsSections.NotificationsSection"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:acs="using:InterlinedList.Presentation.AccountSettings">
+    <ScrollViewer>
+        <StackPanel Margin="{StaticResource PageMargin}" MaxWidth="{StaticResource ReadingWidth}" HorizontalAlignment="Left" Spacing="16">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <TextBlock Text="Notifications" Style="{StaticResource SubtitleTextBlockStyle}" />
+                <TextBlock Text="{x:Bind ViewModel.SavedText, Mode=OneWay}" VerticalAlignment="Bottom" Style="{StaticResource CaptionTextBlockStyle}"
+                           AutomationProperties.AutomationId="NotificationsSaved" AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
+
+            <InfoBar IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}" Severity="Error" IsClosable="False"
+                     Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" AutomationProperties.AutomationId="NotificationsError" />
+            <InfoBar IsOpen="{x:Bind ViewModel.NeedsSignInAgain, Mode=OneWay}" Severity="Warning" IsClosable="False" Title="Sign in again">
+                <InfoBar.ActionButton>
+                    <Button Content="Sign in again" Command="{x:Bind ViewModel.SignInAgainCommand}" />
+                </InfoBar.ActionButton>
+            </InfoBar>
+            <InfoBar IsOpen="True" IsClosable="False" Severity="Informational" Message="{x:Bind ViewModel.PushNoteText}" />
+
+            <!-- Grid -->
+            <Grid ColumnSpacing="12" Padding="12,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="72" />
+                    <ColumnDefinition Width="72" />
+                    <ColumnDefinition Width="140" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Notification" Style="{StaticResource CaptionTextBlockStyle}" />
+                <TextBlock Grid.Column="1" Text="In-app" Style="{StaticResource CaptionTextBlockStyle}" />
+                <TextBlock Grid.Column="2" Text="Push" Style="{StaticResource CaptionTextBlockStyle}" />
+                <TextBlock Grid.Column="3" Text="Email" Style="{StaticResource CaptionTextBlockStyle}" />
+            </Grid>
+            <ListView ItemsSource="{x:Bind ViewModel.Rows}" SelectionMode="None" AutomationProperties.AutomationId="NotificationMatrix">
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="acs:NotificationRow">
+                        <Grid ColumnSpacing="12" Padding="0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="72" />
+                                <ColumnDefinition Width="72" />
+                                <ColumnDefinition Width="140" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="{x:Bind Label}" TextWrapping="Wrap" />
+                                <TextBlock Text="{x:Bind Group}" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.7" />
+                            </StackPanel>
+                            <CheckBox Grid.Column="1" MinWidth="0" IsChecked="{x:Bind InApp, Mode=TwoWay}" IsEnabled="{x:Bind CanChangeInApp}"
+                                      AutomationProperties.Name="In-app" />
+                            <CheckBox Grid.Column="2" MinWidth="0" IsChecked="{x:Bind Push, Mode=TwoWay}" AutomationProperties.Name="Push" />
+                            <ComboBox Grid.Column="3" ItemsSource="{x:Bind EmailChoices}" Loaded="OnEmailLoaded" SelectionChanged="OnEmailChanged"
+                                      AutomationProperties.Name="Email" />
+                        </Grid>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+            <Button Content="Reset to defaults" Command="{x:Bind ViewModel.ResetToDefaultsCommand}" AutomationProperties.AutomationId="ResetNotifications" />
+
+            <!-- Pause -->
+            <StackPanel Spacing="8">
+                <TextBlock Text="Pause push notifications" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock Text="{x:Bind ViewModel.PauseText, Mode=OneWay}" AutomationProperties.AutomationId="PauseStatus" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="1 hour" Command="{x:Bind ViewModel.PauseForHoursCommand}" CommandParameter="1" />
+                    <Button Content="8 hours" Command="{x:Bind ViewModel.PauseForHoursCommand}" CommandParameter="8" />
+                    <Button Content="24 hours" Command="{x:Bind ViewModel.PauseForHoursCommand}" CommandParameter="24" />
+                    <Button Content="Resume" Command="{x:Bind ViewModel.ResumePushCommand}"
+                            Visibility="{x:Bind ViewModel.IsPaused, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <CalendarDatePicker x:Name="PauseDate" PlaceholderText="Pick a date" AutomationProperties.Name="Pause until date" />
+                    <TimePicker x:Name="PauseTime" AutomationProperties.Name="Pause until time" />
+                    <Button Content="Pause until" Click="OnPauseUntil" AutomationProperties.AutomationId="PauseUntil" />
+                </StackPanel>
+            </StackPanel>
+
+            <!-- Quiet hours -->
+            <StackPanel Spacing="8">
+                <ToggleSwitch Header="Quiet hours" IsOn="{x:Bind ViewModel.QuietHoursEnabled, Mode=TwoWay}" AutomationProperties.AutomationId="QuietHours" />
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <TimePicker Header="From" Time="{x:Bind ViewModel.QuietStart, Mode=TwoWay}" MinuteIncrement="15"
+                                IsEnabled="{x:Bind ViewModel.QuietHoursEnabled, Mode=OneWay}" AutomationProperties.AutomationId="QuietStart" />
+                    <TimePicker Header="To" Time="{x:Bind ViewModel.QuietEnd, Mode=TwoWay}" MinuteIncrement="15"
+                                IsEnabled="{x:Bind ViewModel.QuietHoursEnabled, Mode=OneWay}" AutomationProperties.AutomationId="QuietEnd" />
+                </StackPanel>
+                <TextBlock Text="Push notifications are held back during these hours, in your time zone." Style="{StaticResource CaptionTextBlockStyle}" />
+            </StackPanel>
+
+            <NumberBox Header="Daily email digest (hour, 0–23)" Minimum="0" Maximum="23" SpinButtonPlacementMode="Inline" Width="240"
+                       HorizontalAlignment="Left" Value="{x:Bind ViewModel.DigestHour, Mode=TwoWay}" AutomationProperties.AutomationId="DigestHour" />
+
+            <!-- Client-only -->
+            <StackPanel Spacing="4">
+                <TextBlock Text="On this PC" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <ToggleSwitch Header="Keep running in the notification area when the window is closed"
+                              IsOn="{x:Bind ViewModel.KeepRunningInNotificationArea, Mode=TwoWay}" AutomationProperties.AutomationId="KeepRunningInTray" />
+                <ToggleSwitch Header="Start with Windows" IsOn="{x:Bind ViewModel.StartWithWindows, Mode=TwoWay}"
+                              AutomationProperties.AutomationId="StartWithWindows" />
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
