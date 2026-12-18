@@ -431,3 +431,6 @@ src/InterlinedList.Editor/dist/
 
 # macOS
 .DS_Store
+
+# Local test output
+TestResults/
