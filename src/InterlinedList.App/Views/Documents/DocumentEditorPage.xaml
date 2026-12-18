@@ -1,0 +1,440 @@
+<?xml version="1.0" encoding="utf-8"?>
+<docviews:DocumentEditorPageBase
+    x:Class="InterlinedList.App.Views.Documents.DocumentEditorPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:docviews="using:InterlinedList.App.Views.Documents"
+    xmlns:docs="using:InterlinedList.Presentation.Documents">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Title, save status and document actions -->
+        <Grid Padding="24,12,24,4" ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBox x:Name="TitleBox" Text="{x:Bind ViewModel.Title, Mode=TwoWay}" FontSize="20" BorderThickness="0"
+                     Background="Transparent" IsReadOnly="{x:Bind ViewModel.CanEdit, Mode=OneWay, Converter={StaticResource InverseBool}}"
+                     LostFocus="OnTitleLostFocus" KeyDown="OnTitleKeyDown" MaxLength="200"
+                     AutomationProperties.Name="Title" AutomationProperties.AutomationId="DocumentTitle" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                <TextBlock Text="{x:Bind ViewModel.StatusText, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           AutomationProperties.AutomationId="SaveStatus" AutomationProperties.LiveSetting="Polite" />
+                <TextBlock Text="{x:Bind ViewModel.VisibilityLabel, Mode=OneWay}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+            </StackPanel>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+                <Button Content="{x:Bind ViewModel.PublishButtonText, Mode=OneWay}" Command="{x:Bind ViewModel.PublishCommand}"
+                        Visibility="{x:Bind ViewModel.IsOwner, Mode=OneWay}" IsEnabled="{x:Bind ViewModel.CanPublish, Mode=OneWay}" />
+                <Button Content="Share" Command="{x:Bind ViewModel.ShareCommand}" Style="{StaticResource AccentButtonStyle}" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Notices -->
+        <StackPanel Grid.Row="1" Spacing="4" Padding="24,0">
+            <InfoBar IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}" Severity="Error" Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" />
+            <InfoBar IsOpen="{x:Bind ViewModel.StatusMessage, Mode=OneWay, Converter={StaticResource NullToBool}}" Severity="Informational"
+                     Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}" />
+            <InfoBar IsOpen="{x:Bind ViewModel.ModeNotice, Mode=OneWay, Converter={StaticResource NullToBool}}" Severity="Warning" IsClosable="False"
+                     Title="{x:Bind docviews:DocumentEditorPage.ModeTitle(ViewModel.Mode), Mode=OneWay}" Message="{x:Bind ViewModel.ModeNotice, Mode=OneWay}" />
+            <InfoBar IsOpen="{x:Bind ViewModel.LiveAvailable, Mode=OneWay}" Severity="Informational" Message="Live co-editing is available again.">
+                <InfoBar.ActionButton>
+                    <Button Content="Switch to live editing" Command="{x:Bind ViewModel.SwitchToLiveCommand}" />
+                </InfoBar.ActionButton>
+            </InfoBar>
+            <InfoBar IsOpen="{x:Bind docviews:DocumentEditorPage.And(ViewModel.OthersEditing, ViewModel.IsMarkdownMode), Mode=OneWay}"
+                     Severity="Warning" IsClosable="False" Title="Others are here"
+                     Message="{x:Bind docviews:DocumentEditorPage.OthersWarning(ViewModel.OthersText), Mode=OneWay}" />
+            <InfoBar IsOpen="{x:Bind ViewModel.RemoteChanged, Mode=OneWay}" Severity="Informational"
+                     Message="Someone changed this document while you were editing. Saving merges their changes." />
+            <InfoBar IsOpen="{x:Bind ViewModel.HasConflict, Mode=OneWay}" Severity="Warning" IsClosable="False" Title="Changes in the same place"
+                     Message="Someone else changed the same part of this document. Keep your version, or use theirs.">
+                <InfoBar.Content>
+                    <Expander Header="Their version" HorizontalAlignment="Stretch" Margin="0,0,0,8">
+                        <ScrollViewer MaxHeight="200">
+                            <TextBlock Text="{x:Bind ViewModel.TheirsMarkdown, Mode=OneWay}" TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                                       FontFamily="Cascadia Code, Consolas" />
+                        </ScrollViewer>
+                    </Expander>
+                </InfoBar.Content>
+                <InfoBar.ActionButton>
+                    <SplitButton Content="Keep mine" Command="{x:Bind ViewModel.KeepMineCommand}">
+                        <SplitButton.Flyout>
+                            <MenuFlyout>
+                                <MenuFlyoutItem Text="Use theirs" Command="{x:Bind ViewModel.UseTheirsCommand}" />
+                            </MenuFlyout>
+                        </SplitButton.Flyout>
+                    </SplitButton>
+                </InfoBar.ActionButton>
+            </InfoBar>
+            <InfoBar IsOpen="{x:Bind docviews:DocumentEditorPage.NotSavedLive(ViewModel.SaveStatus, ViewModel.IsLive), Mode=OneWay}" Severity="Warning"
+                     IsClosable="False" Message="Your latest changes aren't saved yet. They're kept and will be sent when InterlinedList can be reached.">
+                <InfoBar.ActionButton>
+                    <Button Content="Try again" Command="{x:Bind ViewModel.RetryNowCommand}" />
+                </InfoBar.ActionButton>
+            </InfoBar>
+            <InfoBar IsOpen="{x:Bind ViewModel.IsNearSizeLimit, Mode=OneWay}" Severity="Warning" Message="{x:Bind ViewModel.SizeWarning, Mode=OneWay}" />
+        </StackPanel>
+
+        <!-- Toolbar (mirrors the editor's) -->
+        <CommandBar Grid.Row="2" DefaultLabelPosition="Collapsed" HorizontalAlignment="Left" Margin="16,0" OverflowButtonVisibility="Auto">
+            <AppBarButton Icon="Undo" Label="Undo (Ctrl+Z)" ToolTipService.ToolTip="Undo (Ctrl+Z)" Command="{x:Bind ViewModel.ExecCommand}" CommandParameter="undo"
+                          Visibility="{x:Bind docviews:DocumentEditorPage.Show(ViewModel.IsLive, ViewModel.CanEdit), Mode=OneWay}" />
+            <AppBarButton Icon="Redo" Label="Redo (Ctrl+Y)" ToolTipService.ToolTip="Redo (Ctrl+Y)" Command="{x:Bind ViewModel.ExecCommand}" CommandParameter="redo"
+                          Visibility="{x:Bind docviews:DocumentEditorPage.Show(ViewModel.IsLive, ViewModel.CanEdit), Mode=OneWay}" />
+            <AppBarSeparator />
+            <AppBarButton Label="Text style" ToolTipService.ToolTip="Headings (Ctrl+Alt+1…6)"
+                          Visibility="{x:Bind docviews:DocumentEditorPage.Show(ViewModel.IsLive, ViewModel.CanEdit), Mode=OneWay}">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE8D2;" />
+                </AppBarButton.Icon>
+                <AppBarButton.Flyout>
+                    <MenuFlyout>
+                        <MenuFlyoutItem Text="Paragraph" Command="{x:Bind ViewModel.ExecCommand}" CommandParameter="paragraph" />
+                        <MenuFlyoutItem Text="Heading 1" Command="{x:Bind ViewModel.ExecCommand}" CommandParameter="heading1" />
+                        <MenuFlyoutItem Text="Heading 2" Command="{x:Bind ViewModel.ExecCommand}" CommandParameter="heading2" />
+                        <MenuFlyoutItem Text="Heading 3" Command="{x:Bind ViewModel.ExecCommand}" CommandParameter="heading3" />
+                        <MenuFlyoutItem Text="Heading 4" Command="{x:Bind ViewModel.ExecCommand}" CommandParameter="heading4" />
+                        <MenuFlyoutItem Text="Heading 5" Command="{x:Bind ViewModel.ExecCommand}" CommandParameter="heading5" />
+                        <MenuFlyoutItem Text="Heading 6" Command="{x:Bind ViewModel.ExecCommand}" CommandParameter="heading6" />
+                    </MenuFlyout>
+                </AppBarButton.Flyout>
+            </AppBarButton>
+            <AppBarButton Icon="Bold" Label="Bold (Ctrl+B)" ToolTipService.ToolTip="Bold (Ctrl+B)" Command="{x:Bind ViewModel.ExecCommand}" CommandParameter="bold"
+                          Visibility="{x:Bind docviews:DocumentEditorPage.Show(ViewModel.IsLive, ViewModel.CanEdit), Mode=OneWay}" />
+            <AppBarButton Icon="Italic" Label="Italic (Ctrl+I)" ToolTipService.ToolTip="Italic (Ctrl+I)" Command="{x:Bind ViewModel.ExecCommand}" CommandParameter="italic"
+                          Visibility="{x:Bind docviews:DocumentEditorPage.Show(ViewModel.IsLive, ViewModel.CanEdit), Mode=OneWay}" />
+            <AppBarButton Label="Strikethrough (Ctrl+Shift+X)" ToolTipService.ToolTip="Strikethrough (Ctrl+Shift+X)" Command="{x:Bind ViewModel.ExecCommand}" CommandParameter="strike"
+                          Visibility="{x:Bind docviews:DocumentEditorPage.Show(ViewModel.IsLive, ViewModel.CanEdit), Mode=OneWay}">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xEDE0;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarButton Label="Inline code (Ctrl+E)" ToolTipService.ToolTip="Inline code (Ctrl+E)" Command="{x:Bind ViewModel.ExecCommand}" CommandParameter="code"
+                          Visibility="{x:Bind docviews:DocumentEditorPage.Show(ViewModel.IsLive, ViewModel.CanEdit), Mode=OneWay}">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE943;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarButton Icon="Link" Label="Link (Ctrl+K)" ToolTipService.ToolTip="Link (Ctrl+K)" Command="{x:Bind ViewModel.ExecCommand}" CommandParameter="link"
+                          Visibility="{x:Bind docviews:DocumentEditorPage.Show(ViewModel.IsLive, ViewModel.CanEdit), Mode=OneWay}" />
+            <AppBarSeparator />
+            <AppBarButton Label="Quote" ToolTipService.ToolTip="Quote" Command="{x:Bind ViewModel.ExecCommand}" CommandParameter="blockquote"
+                          Visibility="{x:Bind docviews:DocumentEditorPage.Show(ViewModel.IsLive, ViewModel.CanEdit), Mode=OneWay}">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE9B2;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarButton Icon="List" Label="Bulleted list" ToolTipService.ToolTip="Bulleted list" Command="{x:Bind ViewModel.ExecCommand}" CommandParameter="bulletList"
+                          Visibility="{x:Bind docviews:DocumentEditorPage.Show(ViewModel.IsLive, ViewModel.CanEdit), Mode=OneWay}" />
+            <AppBarButton Label="Numbered list" ToolTipService.ToolTip="Numbered list" Command="{x:Bind ViewModel.ExecCommand}" CommandParameter="orderedList"
+                          Visibility="{x:Bind docviews:DocumentEditorPage.Show(ViewModel.IsLive, ViewModel.CanEdit), Mode=OneWay}">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE9D5;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarButton Label="Task list" ToolTipService.ToolTip="Task list" Command="{x:Bind ViewModel.ExecCommand}" CommandParameter="taskList"
+                          Visibility="{x:Bind docviews:DocumentEditorPage.Show(ViewModel.IsLive, ViewModel.CanEdit), Mode=OneWay}">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE73A;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarButton Label="Code block" ToolTipService.ToolTip="Code block" Command="{x:Bind ViewModel.ExecCommand}" CommandParameter="codeBlock"
+                          Visibility="{x:Bind docviews:DocumentEditorPage.Show(ViewModel.IsLive, ViewModel.CanEdit), Mode=OneWay}">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE756;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarButton Label="Horizontal rule" ToolTipService.ToolTip="Horizontal rule" Command="{x:Bind ViewModel.ExecCommand}" CommandParameter="horizontalRule"
+                          Visibility="{x:Bind docviews:DocumentEditorPage.Show(ViewModel.IsLive, ViewModel.CanEdit), Mode=OneWay}">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE738;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarButton Label="Table" ToolTipService.ToolTip="Table"
+                          Visibility="{x:Bind docviews:DocumentEditorPage.Show(ViewModel.IsLive, ViewModel.CanEdit), Mode=OneWay}">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE80A;" />
+                </AppBarButton.Icon>
+                <AppBarButton.Flyout>
+                    <MenuFlyout>
+                        <MenuFlyoutItem Text="Insert table" Command="{x:Bind ViewModel.ExecCommand}" CommandParameter="insertTable" />
+                        <MenuFlyoutSeparator />
+                        <MenuFlyoutItem Text="Add row above" Command="{x:Bind ViewModel.ExecCommand}" CommandParameter="addRowBefore" />
+                        <MenuFlyoutItem Text="Add row below" Command="{x:Bind ViewModel.ExecCommand}" CommandParameter="addRowAfter" />
+                        <MenuFlyoutItem Text="Add column left" Command="{x:Bind ViewModel.ExecCommand}" CommandParameter="addColumnBefore" />
+                        <MenuFlyoutItem Text="Add column right" Command="{x:Bind ViewModel.ExecCommand}" CommandParameter="addColumnAfter" />
+                        <MenuFlyoutItem Text="Remove row" Command="{x:Bind ViewModel.ExecCommand}" CommandParameter="deleteRow" />
+                        <MenuFlyoutItem Text="Remove column" Command="{x:Bind ViewModel.ExecCommand}" CommandParameter="deleteColumn" />
+                        <MenuFlyoutItem Text="Header row on/off" Command="{x:Bind ViewModel.ExecCommand}" CommandParameter="toggleHeaderRow" />
+                        <MenuFlyoutSeparator />
+                        <MenuFlyoutItem Text="Delete table" Command="{x:Bind ViewModel.ExecCommand}" CommandParameter="deleteTable" />
+                    </MenuFlyout>
+                </AppBarButton.Flyout>
+            </AppBarButton>
+            <AppBarButton Icon="Pictures" Label="Insert image" ToolTipService.ToolTip="Insert image" Command="{x:Bind ViewModel.ExecCommand}" CommandParameter="insertImage"
+                          Visibility="{x:Bind docviews:DocumentEditorPage.Show(ViewModel.IsLive, ViewModel.CanEdit), Mode=OneWay}" />
+            <AppBarButton Icon="Pictures" Label="Insert image" ToolTipService.ToolTip="Insert image" Click="OnMarkdownImageClick"
+                          Visibility="{x:Bind docviews:DocumentEditorPage.Show(ViewModel.IsMarkdownMode, ViewModel.CanEdit), Mode=OneWay}" />
+            <AppBarButton Icon="Save" Label="Save (Ctrl+S)" ToolTipService.ToolTip="Save now (Ctrl+S)" Command="{x:Bind ViewModel.SaveCommand}"
+                          Visibility="{x:Bind ViewModel.IsMarkdownMode, Mode=OneWay}">
+                <AppBarButton.KeyboardAccelerators>
+                    <KeyboardAccelerator Modifiers="Control" Key="S" />
+                </AppBarButton.KeyboardAccelerators>
+            </AppBarButton>
+            <AppBarSeparator />
+            <AppBarButton Icon="Comment" Label="Comment on selection" ToolTipService.ToolTip="Comment on the selection" Click="OnCommentClick"
+                          Visibility="{x:Bind ViewModel.CanComment, Mode=OneWay}" />
+            <AppBarToggleButton Icon="Message" Label="Comments (Ctrl+Alt+M)" ToolTipService.ToolTip="Comments (Ctrl+Alt+M)"
+                                IsChecked="{x:Bind ViewModel.ShowComments, Mode=TwoWay}">
+                <AppBarToggleButton.KeyboardAccelerators>
+                    <KeyboardAccelerator Modifiers="Control,Menu" Key="M" />
+                </AppBarToggleButton.KeyboardAccelerators>
+            </AppBarToggleButton>
+            <AppBarToggleButton Icon="Clock" Label="Versions" ToolTipService.ToolTip="Versions" IsChecked="{x:Bind ViewModel.ShowVersions, Mode=TwoWay}" />
+            <CommandBar.SecondaryCommands>
+                <AppBarButton Label="Export as Markdown" Icon="Download" Command="{x:Bind ViewModel.ExportCommand}" CommandParameter="md" />
+                <AppBarButton Label="Export as HTML" Icon="Download" Command="{x:Bind ViewModel.ExportCommand}" CommandParameter="html" />
+                <AppBarButton Label="Export as PDF" Icon="Download" Command="{x:Bind ViewModel.ExportCommand}" CommandParameter="pdf" />
+                <AppBarButton Label="Print…" Icon="Print" Click="OnPrintClick">
+                    <AppBarButton.KeyboardAccelerators>
+                        <KeyboardAccelerator Modifiers="Control" Key="P" />
+                    </AppBarButton.KeyboardAccelerators>
+                </AppBarButton>
+                <AppBarSeparator />
+                <AppBarButton Label="Create from…" Icon="Copy" Command="{x:Bind ViewModel.CreateFromCommand}" />
+                <AppBarButton Label="Open in new window" Icon="NewWindow" Click="OnNewWindowClick">
+                    <AppBarButton.KeyboardAccelerators>
+                        <KeyboardAccelerator Modifiers="Control,Shift" Key="Enter" />
+                    </AppBarButton.KeyboardAccelerators>
+                </AppBarButton>
+                <AppBarSeparator />
+                <AppBarButton Label="Move to Trash" Icon="Delete" Command="{x:Bind ViewModel.DeleteCommand}" Visibility="{x:Bind ViewModel.IsOwner, Mode=OneWay}" />
+            </CommandBar.SecondaryCommands>
+        </CommandBar>
+
+        <!-- Editor and side panes -->
+        <Grid Grid.Row="3">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <WebView2 x:Name="EditorView" Visibility="{x:Bind ViewModel.IsLive, Mode=OneWay}"
+                      AutomationProperties.Name="Document editor" />
+            <TextBox x:Name="MarkdownBox" Visibility="{x:Bind ViewModel.IsMarkdownMode, Mode=OneWay}" Margin="24,8"
+                     AcceptsReturn="True" TextWrapping="Wrap" FontFamily="Cascadia Code, Consolas" IsSpellCheckEnabled="True"
+                     ScrollViewer.VerticalScrollBarVisibility="Auto"
+                     IsReadOnly="{x:Bind ViewModel.CanEdit, Mode=OneWay, Converter={StaticResource InverseBool}}"
+                     Text="{x:Bind ViewModel.MarkdownText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                     AutomationProperties.Name="Document (Markdown)" AutomationProperties.AutomationId="MarkdownEditor" />
+            <WebView2 x:Name="ReadOnlyView" Visibility="{x:Bind ViewModel.IsReadOnlyMode, Mode=OneWay}"
+                      AutomationProperties.Name="Document (read-only)" />
+            <ProgressRing IsActive="{x:Bind docviews:DocumentEditorPage.IsLoading(ViewModel.Mode), Mode=OneWay}"
+                          HorizontalAlignment="Center" VerticalAlignment="Center" />
+
+            <!-- Comments -->
+            <Grid Grid.Column="1" Width="360" Padding="12,8" RowSpacing="8" BorderThickness="1,0,0,0"
+                  BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" Visibility="{x:Bind ViewModel.ShowComments, Mode=OneWay}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid>
+                    <TextBlock Text="Comments" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <ToggleSwitch HorizontalAlignment="Right" OnContent="Show resolved" OffContent="Show resolved" MinWidth="0"
+                                  IsOn="{x:Bind ViewModel.Comments.ShowResolved, Mode=TwoWay}" />
+                </Grid>
+                <ScrollViewer Grid.Row="1">
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.Comments.Threads}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="docs:CommentViewModel">
+                                <StackPanel Spacing="6" Padding="0,8" BorderThickness="0,0,0,1" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                                            Opacity="{x:Bind docviews:DocumentEditorPage.ResolvedOpacity(IsResolved), Mode=OneWay}">
+                                    <HyperlinkButton Visibility="{x:Bind HasQuote}" Padding="0" Tag="{x:Bind}" Click="OnQuoteClick"
+                                                     ToolTipService.ToolTip="Find this in the document">
+                                        <TextBlock Text="{x:Bind Quote}" FontStyle="Italic" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"
+                                                   Opacity="{x:Bind docviews:DocumentEditorPage.QuoteOpacity(QuoteFound), Mode=OneWay}" />
+                                    </HyperlinkButton>
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <TextBlock Text="{x:Bind AuthorName}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                        <TextBlock Text="{x:Bind CreatedAt, Converter={StaticResource RelativeTime}}" Style="{StaticResource CaptionTextBlockStyle}"
+                                                   Foreground="{ThemeResource TextFillColorTertiaryBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Text="Resolved" Style="{StaticResource CaptionTextBlockStyle}" VerticalAlignment="Center"
+                                                   Visibility="{x:Bind IsResolved, Mode=OneWay}" />
+                                    </StackPanel>
+                                    <TextBlock Text="{x:Bind Body, Mode=OneWay}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                                    <StackPanel Spacing="4" Visibility="{x:Bind IsEditing, Mode=OneWay}">
+                                        <TextBox Text="{x:Bind EditDraft, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" />
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Button Content="Save" Tag="{x:Bind}" Click="OnSaveCommentEditClick" Style="{StaticResource AccentButtonStyle}" />
+                                            <Button Content="Cancel" Tag="{x:Bind}" Click="OnCancelCommentEditClick" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                        <Button Content="Resolve" Tag="{x:Bind}" Click="OnResolveClick"
+                                                Visibility="{x:Bind IsResolved, Mode=OneWay, Converter={StaticResource InverseBoolToVisibility}}" />
+                                        <Button Content="Reopen" Tag="{x:Bind}" Click="OnReopenClick" Visibility="{x:Bind IsResolved, Mode=OneWay}" />
+                                        <Button Content="Edit" Tag="{x:Bind}" Click="OnEditCommentClick" Visibility="{x:Bind CanEdit}" />
+                                        <Button Content="Delete" Tag="{x:Bind}" Click="OnDeleteCommentClick" Visibility="{x:Bind CanDelete}" />
+                                    </StackPanel>
+                                    <ItemsControl ItemsSource="{x:Bind Replies}" Margin="16,0,0,0">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="docs:CommentViewModel">
+                                                <StackPanel Spacing="2" Padding="0,4">
+                                                    <TextBlock Text="{x:Bind AuthorName}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                                    <TextBlock Text="{x:Bind Body, Mode=OneWay}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                                        <HyperlinkButton Content="Edit" Tag="{x:Bind}" Click="OnEditCommentClick" Visibility="{x:Bind CanEdit}" />
+                                                        <HyperlinkButton Content="Delete" Tag="{x:Bind}" Click="OnDeleteCommentClick" Visibility="{x:Bind CanDelete}" />
+                                                    </StackPanel>
+                                                    <StackPanel Spacing="4" Visibility="{x:Bind IsEditing, Mode=OneWay}">
+                                                        <TextBox Text="{x:Bind EditDraft, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" />
+                                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                                            <Button Content="Save" Tag="{x:Bind}" Click="OnSaveCommentEditClick" />
+                                                            <Button Content="Cancel" Tag="{x:Bind}" Click="OnCancelCommentEditClick" />
+                                                        </StackPanel>
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <Grid ColumnSpacing="4" Margin="16,0,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox PlaceholderText="Reply" Text="{x:Bind ReplyDraft, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap" />
+                                        <Button Grid.Column="1" Content="Reply" Tag="{x:Bind}" Click="OnReplyClick" />
+                                    </Grid>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+                <StackPanel Grid.Row="2" Spacing="6" Visibility="{x:Bind ViewModel.Comments.CanComment, Mode=OneWay}">
+                    <InfoBar IsOpen="{x:Bind ViewModel.Comments.HasError, Mode=OneWay}" Severity="Error" Message="{x:Bind ViewModel.Comments.ErrorMessage, Mode=OneWay}" />
+                    <Grid Visibility="{x:Bind ViewModel.Comments.DraftQuote, Mode=OneWay, Converter={StaticResource NullToVisibility}}" ColumnSpacing="4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{x:Bind ViewModel.Comments.DraftQuote, Mode=OneWay}" FontStyle="Italic" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" />
+                        <Button Grid.Column="1" Command="{x:Bind ViewModel.Comments.ClearQuoteCommand}" ToolTipService.ToolTip="Remove the quote">
+                            <SymbolIcon Symbol="Cancel" />
+                        </Button>
+                    </Grid>
+                    <TextBox x:Name="CommentBox" PlaceholderText="Add a comment (type @ to mention someone)" AcceptsReturn="True" TextWrapping="Wrap" MaxLength="5000"
+                             Text="{x:Bind ViewModel.Comments.Draft, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.AutomationId="CommentDraft" />
+                    <ListView ItemsSource="{x:Bind ViewModel.Comments.Mentions}" MaxHeight="160" IsItemClickEnabled="True" ItemClick="OnMentionClick" SelectionMode="None">
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="docs:MentionSuggestion">
+                                <TextBlock>
+                                    <Run Text="{x:Bind DisplayName}" />
+                                    <Run Text="{x:Bind docviews:DocumentEditorPage.AtHandle(Handle)}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                </TextBlock>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                    <Button Content="Comment" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Right" Command="{x:Bind ViewModel.Comments.AddCommand}" />
+                </StackPanel>
+            </Grid>
+
+            <!-- Versions -->
+            <Grid Grid.Column="1" Width="360" Padding="12,8" RowSpacing="8" BorderThickness="1,0,0,0"
+                  BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                  Visibility="{x:Bind docviews:DocumentEditorPage.VersionsVisible(ViewModel.ShowVersions, ViewModel.ShowComments), Mode=OneWay}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <TextBlock Text="Versions" Style="{StaticResource SubtitleTextBlockStyle}" />
+                <StackPanel Grid.Row="1" Spacing="6">
+                    <InfoBar IsOpen="{x:Bind ViewModel.Versions.HasError, Mode=OneWay}" Severity="Error" Message="{x:Bind ViewModel.Versions.ErrorMessage, Mode=OneWay}" />
+                    <InfoBar IsOpen="{x:Bind ViewModel.Versions.StatusMessage, Mode=OneWay, Converter={StaticResource NullToBool}}" Severity="Success"
+                             Message="{x:Bind ViewModel.Versions.StatusMessage, Mode=OneWay}" />
+                    <Grid ColumnSpacing="4" Visibility="{x:Bind ViewModel.Versions.CanSave, Mode=OneWay}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox PlaceholderText="Version name" MaxLength="200" Text="{x:Bind ViewModel.Versions.NewVersionName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        <Button Grid.Column="1" Content="Save" Command="{x:Bind ViewModel.Versions.SaveCommand}" />
+                    </Grid>
+                </StackPanel>
+                <Grid Grid.Row="2">
+                    <ListView ItemsSource="{x:Bind ViewModel.Versions.Versions}" SelectionMode="None"
+                              Visibility="{x:Bind docviews:DocumentEditorPage.WhenNull(ViewModel.Versions.Viewing), Mode=OneWay}"
+                              x:Name="VersionList">
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="docs:VersionItemViewModel">
+                                <Grid Padding="0,6" ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="{x:Bind Label}" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}">
+                                            <Run Text="{x:Bind Kind}" />
+                                            <Run Text="·" />
+                                            <Run Text="{x:Bind CreatedAt, Converter={StaticResource RelativeTime}}" />
+                                        </TextBlock>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                                        <Button Content="View" Tag="{x:Bind}" Click="OnViewVersionClick" />
+                                        <Button Content="Restore" Tag="{x:Bind}" Click="OnRestoreVersionClick" IsEnabled="{x:Bind CanRestore}" />
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                    <Grid RowSpacing="6" Visibility="{x:Bind ViewModel.Versions.Viewing, Mode=OneWay, Converter={StaticResource NullToVisibility}}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid>
+                            <TextBlock Text="{x:Bind docviews:DocumentEditorPage.VersionTitle(ViewModel.Versions.Viewing), Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <ToggleSwitch HorizontalAlignment="Right" OnContent="Diff" OffContent="Diff" MinWidth="0"
+                                          IsOn="{x:Bind ViewModel.Versions.ShowDiff, Mode=TwoWay}" />
+                        </Grid>
+                        <ScrollViewer Grid.Row="1">
+                            <Grid>
+                                <TextBlock Text="{x:Bind ViewModel.Versions.ViewingMarkdown, Mode=OneWay}" TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                                           FontFamily="Cascadia Code, Consolas"
+                                           Visibility="{x:Bind ViewModel.Versions.ShowDiff, Mode=OneWay, Converter={StaticResource InverseBoolToVisibility}}" />
+                                <ItemsControl ItemsSource="{x:Bind ViewModel.Versions.Diff}" Visibility="{x:Bind ViewModel.Versions.ShowDiff, Mode=OneWay}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="docs:DiffLine">
+                                            <TextBlock TextWrapping="Wrap" FontFamily="Cascadia Code, Consolas"
+                                                       Foreground="{x:Bind docviews:DocumentEditorPage.DiffBrush(Kind)}">
+                                                <Run Text="{x:Bind Prefix}" />
+                                                <Run Text="{x:Bind Text}" />
+                                            </TextBlock>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Grid>
+                        </ScrollViewer>
+                        <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8">
+                            <Button Content="Restore this version" Style="{StaticResource AccentButtonStyle}" Click="OnRestoreViewedClick"
+                                    Visibility="{x:Bind ViewModel.Versions.CanRestore, Mode=OneWay}" />
+                            <Button Content="Back" Command="{x:Bind ViewModel.Versions.CloseViewCommand}" />
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+            </Grid>
+        </Grid>
+    </Grid>
+</docviews:DocumentEditorPageBase>

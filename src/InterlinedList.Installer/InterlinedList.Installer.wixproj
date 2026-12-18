@@ -22,7 +22,8 @@
       Dual-purpose (per-machine or per-user) packages keep shortcut and registry key paths in
       HKMU, which ICE38/ICE43/ICE57 flag; ICE64/ICE91 don't apply to per-machine-by-default installs.
     -->
-    <SuppressIces>ICE38;ICE43;ICE57;ICE64;ICE91</SuppressIces>
+    <!-- ICE03: some third-party resource DLLs carry language ids MSI rejects; harmless. -->
+    <SuppressIces>ICE03;ICE38;ICE43;ICE57;ICE64;ICE91</SuppressIces>
   </PropertyGroup>
 
   <ItemGroup>

@@ -27,5 +27,10 @@
     <!-- Installer: WiX v6 (v7 requires accepting the OSMF EULA; see src/InterlinedList.Installer/README.md) -->
     <PackageVersion Include="WixToolset.Util.wixext" Version="6.0.2" />
     <PackageVersion Include="WixToolset.BootstrapperApplications.wixext" Version="6.0.2" />
+    <!-- Fake server only: merges Yjs updates for GET /v1/documents/{id}/state -->
+    <PackageVersion Include="YDotNet" Version="0.7.0" />
+    <PackageVersion Include="YDotNet.Native.Linux" Version="0.7.0" />
+    <PackageVersion Include="YDotNet.Native.MacOS" Version="0.7.0" />
+    <PackageVersion Include="YDotNet.Native.Win32" Version="0.7.0" />
   </ItemGroup>
 </Project>

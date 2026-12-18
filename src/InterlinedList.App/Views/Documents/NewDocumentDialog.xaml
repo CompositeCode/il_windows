@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ContentDialog
+    x:Class="InterlinedList.App.Views.Documents.NewDocumentDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="New document"
+    PrimaryButtonText="Create"
+    CloseButtonText="Cancel"
+    DefaultButton="Primary"
+    PrimaryButtonClick="OnCreateClick">
+
+    <StackPanel Spacing="12" MinWidth="420">
+        <InfoBar IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}" Severity="Error" IsClosable="False"
+                 Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" />
+        <TextBox x:Name="TitleBox" Header="Title" MaxLength="200"
+                 Text="{x:Bind ViewModel.Title, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                 AutomationProperties.AutomationId="NewDocumentTitle" />
+        <TextBlock Text="{x:Bind ViewModel.TitleError, Mode=OneWay}" Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                   Style="{StaticResource CaptionTextBlockStyle}" Visibility="{x:Bind ViewModel.TitleError, Mode=OneWay, Converter={StaticResource NullToVisibility}}" />
+        <ComboBox x:Name="FolderBox" Header="Folder" HorizontalAlignment="Stretch"
+                  ItemsSource="{x:Bind ViewModel.Folders}" SelectedItem="{x:Bind ViewModel.Folder, Mode=OneWay}"
+                  SelectionChanged="OnFolderChanged" />
+        <ComboBox x:Name="VisibilityBox" Header="Visibility" HorizontalAlignment="Stretch"
+                  ItemsSource="{x:Bind ViewModel.Visibilities}" SelectedItem="{x:Bind ViewModel.Visibility, Mode=OneWay}"
+                  SelectionChanged="OnVisibilityChanged" />
+        <ComboBox x:Name="TemplateBox" Header="Start from" HorizontalAlignment="Stretch"
+                  ItemsSource="{x:Bind ViewModel.Templates}" SelectedItem="{x:Bind ViewModel.StartFrom, Mode=OneWay}"
+                  SelectionChanged="OnTemplateChanged" AutomationProperties.AutomationId="NewDocumentTemplate" />
+        <ProgressBar IsIndeterminate="True" Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
+    </StackPanel>
+</ContentDialog>
