@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ContentDialog
+    x:Class="InterlinedList.App.Views.Messages.CrossPostFailuresDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:InterlinedList.App.Views.Messages"
+    xmlns:vm="using:InterlinedList.Presentation.Messages"
+    xmlns:models="using:InterlinedList.Core.Models"
+    Title="Cross-posting"
+    CloseButtonText="Close">
+    <ScrollViewer MaxHeight="520">
+        <StackPanel Spacing="12" MinWidth="440">
+            <InfoBar IsOpen="{x:Bind Failures.HasError, Mode=OneWay}" Severity="Error" IsClosable="False"
+                     Message="{x:Bind Failures.ErrorMessage, Mode=OneWay}" />
+            <ProgressRing IsActive="{x:Bind Failures.IsBusy, Mode=OneWay}" />
+
+            <TextBlock Text="Recent cross-post failures (7 days)" Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <ItemsControl ItemsSource="{x:Bind Failures.Failures}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="models:SyndicationFailuresDataItem">
+                        <Grid ColumnSpacing="8" Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="{x:Bind Platform}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                <TextBlock Text="{x:Bind ErrorCode}" Style="{StaticResource CaptionTextBlockStyle}" />
+                            </StackPanel>
+                            <Button Grid.Column="1" Content="Retry" Tag="{x:Bind}" Click="OnRetryFailureClick" />
+                            <Button Grid.Column="2" Content="Dismiss" Tag="{x:Bind}" Click="OnDismissFailureClick" />
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock Text="Copies that couldn't be deleted" Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <ItemsControl ItemsSource="{x:Bind Failures.FailedDeletes}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:FailedDeleteView">
+                        <Grid ColumnSpacing="8" Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="{x:Bind Excerpt}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{x:Bind Label}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <Button Grid.Column="1" Content="Retry" Tag="{x:Bind}" Click="OnRetryDeleteClick" />
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="{x:Bind Failures.StatusMessage, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}"
+                       Visibility="{x:Bind local:MessageViews.ShowText(Failures.StatusMessage), Mode=OneWay}" />
+        </StackPanel>
+    </ScrollViewer>
+</ContentDialog>

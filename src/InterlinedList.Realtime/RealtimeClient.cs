@@ -401,11 +401,15 @@ public sealed class RealtimeClient : IAsyncDisposable
             List<string> wanted;
             lock (_gate) wanted = _wanted.Keys.ToList();
             var granted = _ticket?.Channels ?? [];
-            if (wanted.Any(w => !granted.Contains(w)))
+            if (wanted.Any(w => !granted.Contains(w) && !CoveredByWildcard(w, granted)))
                 await RefreshTicketAsync(ct).ConfigureAwait(false);
         }
         var ticket = _ticket!;
         var targets = new List<string>();
+        // `msg/*` is granted to every ticket: subscribe to the tracked messages on screen.
+        List<string> tracked;
+        lock (_gate) tracked = _wanted.Keys.ToList();
+        targets.AddRange(tracked.Where(w => !ticket.Channels.Contains(w) && CoveredByWildcard(w, ticket.Channels)));
         foreach (var c in ticket.Channels)
         {
             if (c.EndsWith("/*", StringComparison.Ordinal)) continue; // covered by the base channel's wildcard
@@ -428,6 +432,13 @@ public sealed class RealtimeClient : IAsyncDisposable
                 authorization = new Dictionary<string, string> { ["host"] = _httpHost ?? "", ["Authorization"] = ticket.Ticket },
             }, ct).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>True when the ticket grants the channel's whole namespace (<c>msg/*</c>).</summary>
+    private static bool CoveredByWildcard(string channel, IReadOnlyCollection<string> granted)
+    {
+        var slash = channel.IndexOf('/');
+        return slash > 0 && granted.Contains(channel[..slash] + "/*");
     }
 
     private void Dispatch(JsonElement root)

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ContentDialog
+    x:Class="InterlinedList.App.Views.Messages.EditMessageDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:InterlinedList.App.Views.Messages"
+    Title="Edit message"
+    PrimaryButtonText="Save"
+    CloseButtonText="Cancel"
+    DefaultButton="Primary"
+    PrimaryButtonClick="OnSaveClick">
+    <StackPanel Spacing="12" MinWidth="420">
+        <InfoBar IsOpen="{x:Bind Editor.HasError, Mode=OneWay}" IsClosable="False" Severity="Error"
+                 Message="{x:Bind Editor.ErrorMessage, Mode=OneWay}">
+            <InfoBar.ActionButton>
+                <Button Content="Reload" Command="{x:Bind Editor.ReloadCommand}"
+                        Visibility="{x:Bind local:MessageViews.Show(Editor.HasConflict), Mode=OneWay}" />
+            </InfoBar.ActionButton>
+        </InfoBar>
+
+        <TextBox Header="Message" Text="{x:Bind Editor.Content, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                 AcceptsReturn="True" TextWrapping="Wrap" MinHeight="120" AutomationProperties.AutomationId="EditText" />
+        <TextBlock Text="{x:Bind Editor.CounterText, Mode=OneWay}" HorizontalAlignment="Right" Style="{StaticResource CaptionTextBlockStyle}" />
+
+        <TextBox Header="Content warning" Text="{x:Bind Editor.ContentWarning, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                 MaxLength="200" PlaceholderText="Optional" />
+        <TextBox Header="Extra tags" Text="{x:Bind Editor.ExtraTags, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                 PlaceholderText="Comma-separated, up to 10" />
+
+        <StackPanel Spacing="4">
+            <TextBlock Text="Visibility" />
+            <TextBlock Text="A published message's visibility can only be narrowed." Style="{StaticResource CaptionTextBlockStyle}"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <StackPanel x:Name="VisibilityPanel" Orientation="Horizontal" Spacing="12" />
+        </StackPanel>
+
+        <StackPanel Spacing="2" Visibility="{x:Bind local:MessageViews.Show(Editor.IsCrossPosted)}">
+            <CheckBox Content="Also edit copies on networks that support editing" IsChecked="{x:Bind Editor.SyndicateEdit, Mode=TwoWay}" />
+            <TextBlock Text="{x:Bind Editor.SyndicateEditNote}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        </StackPanel>
+    </StackPanel>
+</ContentDialog>

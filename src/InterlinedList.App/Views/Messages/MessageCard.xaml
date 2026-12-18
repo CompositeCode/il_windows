@@ -1,0 +1,244 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="InterlinedList.App.Views.Messages.MessageCard"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:InterlinedList.App.Views.Messages"
+    xmlns:vm="using:InterlinedList.Presentation.Messages">
+
+    <Grid Padding="12" ColumnSpacing="12"
+          BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <Button Padding="0" Background="Transparent" BorderThickness="0" VerticalAlignment="Top"
+                Command="{x:Bind Item.OpenAuthorCommand, Mode=OneWay}"
+                AutomationProperties.Name="{x:Bind Item.AuthorDisplayName, Mode=OneWay}">
+            <PersonPicture Width="40" Height="40" DisplayName="{x:Bind Item.AuthorDisplayName, Mode=OneWay}"
+                           ProfilePicture="{x:Bind local:MessageViews.Image(Item.AvatarUrl), Mode=OneWay}" />
+        </Button>
+
+        <StackPanel Grid.Column="1" Spacing="6">
+            <!-- Pushed by -->
+            <StackPanel Orientation="Horizontal" Spacing="6" Visibility="{x:Bind local:MessageViews.ShowText(Item.PushedByText), Mode=OneWay}">
+                <FontIcon Glyph="&#xE8EE;" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <TextBlock Text="{x:Bind Item.PushedByText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            </StackPanel>
+
+            <!-- Author, time, visibility, edited -->
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Text="{x:Bind Item.AuthorDisplayName, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock Text="{x:Bind Item.AuthorHandle, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <TextBlock Text="·" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <HyperlinkButton Padding="0" Command="{x:Bind Item.OpenThreadCommand, Mode=OneWay}"
+                                 ToolTipService.ToolTip="{x:Bind Item.AbsoluteTime, Mode=OneWay}"
+                                 AutomationProperties.Name="{x:Bind Item.AbsoluteTime, Mode=OneWay}">
+                    <TextBlock Text="{x:Bind local:MessageViews.When(Item.Timestamp), Mode=OneWay}"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </HyperlinkButton>
+                <FontIcon Glyph="{x:Bind Item.VisibilityGlyph, Mode=OneWay}" FontSize="12"
+                          Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                          ToolTipService.ToolTip="{x:Bind Item.VisibilityLabel, Mode=OneWay}"
+                          AutomationProperties.Name="{x:Bind Item.VisibilityLabel, Mode=OneWay}" />
+                <Button Padding="4,0" Content="Edited" FontSize="12" Background="Transparent" BorderThickness="0"
+                        Visibility="{x:Bind local:MessageViews.Show(Item.IsEdited), Mode=OneWay}"
+                        AutomationProperties.Name="Edited — show edit history">
+                    <Button.Flyout>
+                        <Flyout Opening="OnEditHistoryOpening">
+                            <ItemsControl ItemsSource="{x:Bind Item.EditHistory, Mode=OneWay}" MaxWidth="420">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:EditHistoryEntry">
+                                        <StackPanel Margin="0,0,0,12" Spacing="2">
+                                            <TextBlock Text="{x:Bind Label}" Style="{StaticResource CaptionTextBlockStyle}" />
+                                            <TextBlock Text="{x:Bind Content}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+            </StackPanel>
+
+            <TextBlock Text="{x:Bind local:MessageViews.ScheduledText(Item.ScheduledAt), Mode=OneWay}"
+                       Visibility="{x:Bind local:MessageViews.Show(Item.IsScheduled), Mode=OneWay}"
+                       Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+
+            <!-- Content warning: collapsed until Show -->
+            <Grid ColumnSpacing="8" Padding="8" CornerRadius="4" Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                  Visibility="{x:Bind local:MessageViews.Show(Item.HasContentWarning), Mode=OneWay}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <FontIcon Glyph="&#xE7BA;" FontSize="14" />
+                <TextBlock Grid.Column="1" Text="{x:Bind Item.ContentWarning, Mode=OneWay}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                <Button Grid.Column="2" Content="{x:Bind Item.ContentWarningButtonText, Mode=OneWay}"
+                        Command="{x:Bind Item.ToggleContentWarningCommand, Mode=OneWay}"
+                        AutomationProperties.AutomationId="ShowContentWarning" />
+            </Grid>
+
+            <StackPanel Spacing="8" Visibility="{x:Bind local:MessageViews.Show(Item.IsContentVisible), Mode=OneWay}">
+                <RichTextBlock x:Name="ContentText" IsTextSelectionEnabled="True" TextWrapping="Wrap"
+                               AutomationProperties.AutomationId="MessageContent" />
+
+                <!-- Media grid -->
+                <ItemsRepeater ItemsSource="{x:Bind Item.Media, Mode=OneWay}"
+                               Visibility="{x:Bind local:MessageViews.Show(Item.HasMedia), Mode=OneWay}">
+                    <ItemsRepeater.Layout>
+                        <UniformGridLayout MinItemWidth="160" MinItemHeight="160" MinRowSpacing="4" MinColumnSpacing="4"
+                                           ItemsStretch="Fill" MaximumRowsOrColumns="2" />
+                    </ItemsRepeater.Layout>
+                    <ItemsRepeater.ItemTemplate>
+                        <DataTemplate x:DataType="vm:MessageMediaView">
+                            <Grid CornerRadius="6" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+                                <Image Source="{x:Bind local:MessageViews.Image(DisplayUrl)}" Stretch="UniformToFill"
+                                       AutomationProperties.Name="{x:Bind Description}" ToolTipService.ToolTip="{x:Bind Description}" />
+                                <FontIcon Glyph="&#xE768;" FontSize="32" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          Visibility="{x:Bind local:MessageViews.Show(IsVideo)}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsRepeater.ItemTemplate>
+                </ItemsRepeater>
+
+                <!-- Quoted or pushed message -->
+                <Border Padding="10" CornerRadius="6" BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        Visibility="{x:Bind local:MessageViews.Show(Item.HasQuoted), Mode=OneWay}">
+                    <StackPanel Spacing="4">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <TextBlock Text="{x:Bind Item.Quoted.AuthorDisplayName, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <TextBlock Text="{x:Bind Item.Quoted.HandleText, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                        <TextBlock Text="{x:Bind Item.Quoted.Content, Mode=OneWay}" TextWrapping="Wrap" MaxLines="6" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Link preview cards -->
+                <ItemsControl ItemsSource="{x:Bind Item.LinkCards, Mode=OneWay}"
+                              Visibility="{x:Bind local:MessageViews.Show(Item.HasLinkCards), Mode=OneWay}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:LinkCardView">
+                            <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10" Margin="0,0,0,4"
+                                    Tag="{x:Bind Url}" Click="OnLinkCardClick">
+                                <Grid ColumnSpacing="10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Image Width="64" Height="64" Stretch="UniformToFill" Source="{x:Bind local:MessageViews.Image(ImageUrl)}" />
+                                    <StackPanel Grid.Column="1" Spacing="2">
+                                        <TextBlock Text="{x:Bind Host}" Style="{StaticResource CaptionTextBlockStyle}" />
+                                        <TextBlock Text="{x:Bind DisplayTitle}" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{x:Bind Description}" TextWrapping="Wrap" MaxLines="2" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    </StackPanel>
+                                </Grid>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+
+            <!-- Cross-post status (own messages) -->
+            <ItemsControl ItemsSource="{x:Bind Item.Syndication, Mode=OneWay}"
+                          Visibility="{x:Bind local:MessageViews.Show(Item.HasSyndication), Mode=OneWay}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal" Spacing="8" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SyndicationStatusViewModel">
+                        <StackPanel Orientation="Horizontal" Spacing="4" Padding="6,2" CornerRadius="4"
+                                    Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+                            <TextBlock Text="{x:Bind Label, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" VerticalAlignment="Center" />
+                            <HyperlinkButton Content="Retry" Padding="2,0" FontSize="12" Tag="{x:Bind}" Click="OnRetrySyndicationClick"
+                                             Visibility="{x:Bind local:MessageViews.Show(CanRetry), Mode=OneWay}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="{x:Bind Item.ExternalCountsText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}"
+                       Visibility="{x:Bind local:MessageViews.ShowText(Item.ExternalCountsText), Mode=OneWay}" />
+
+            <!-- Actions -->
+            <StackPanel Orientation="Horizontal" Spacing="4">
+                <Button Background="Transparent" BorderThickness="0" Command="{x:Bind Item.ReplyCommand, Mode=OneWay}"
+                        IsEnabled="{x:Bind Item.CanReply, Mode=OneWay}" ToolTipService.ToolTip="Reply"
+                        AutomationProperties.Name="Reply" AutomationProperties.AutomationId="ReplyButton">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <FontIcon Glyph="&#xE97A;" FontSize="14" />
+                        <TextBlock Text="{x:Bind local:MessageViews.Count(Item.Replies), Mode=OneWay}" />
+                    </StackPanel>
+                </Button>
+                <Button Background="Transparent" BorderThickness="0" Command="{x:Bind Item.ToggleDigCommand, Mode=OneWay}"
+                        IsEnabled="{x:Bind Item.CanDig, Mode=OneWay}"
+                        ToolTipService.ToolTip="{x:Bind local:MessageViews.DigLabel(Item.IsDug), Mode=OneWay}"
+                        AutomationProperties.Name="{x:Bind local:MessageViews.DigLabel(Item.IsDug), Mode=OneWay}"
+                        AutomationProperties.AutomationId="DigButton">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <FontIcon Glyph="{x:Bind local:MessageViews.DigGlyph(Item.IsDug), Mode=OneWay}" FontSize="14"
+                                  Foreground="{x:Bind local:MessageViews.Highlight(Item.IsDug), Mode=OneWay}" />
+                        <TextBlock Text="{x:Bind local:MessageViews.Count(Item.Digs), Mode=OneWay}" />
+                    </StackPanel>
+                </Button>
+                <Button Background="Transparent" BorderThickness="0" IsEnabled="{x:Bind Item.CanPush, Mode=OneWay}"
+                        ToolTipService.ToolTip="{x:Bind Item.PushDisabledReason, Mode=OneWay}"
+                        AutomationProperties.Name="Push" AutomationProperties.AutomationId="PushButton">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <FontIcon Glyph="&#xE8EE;" FontSize="14" Foreground="{x:Bind local:MessageViews.Highlight(Item.IsPushed), Mode=OneWay}" />
+                        <TextBlock Text="{x:Bind local:MessageViews.Count(Item.Pushes), Mode=OneWay}" />
+                    </StackPanel>
+                    <Button.Flyout>
+                        <MenuFlyout>
+                            <MenuFlyoutItem Text="{x:Bind local:MessageViews.PushLabel(Item.IsPushed), Mode=OneWay}"
+                                            Command="{x:Bind Item.TogglePushCommand, Mode=OneWay}" />
+                            <MenuFlyoutItem Text="Push &amp; Comment" Command="{x:Bind Item.PushAndCommentCommand, Mode=OneWay}" />
+                        </MenuFlyout>
+                    </Button.Flyout>
+                </Button>
+                <Button Background="Transparent" BorderThickness="0" Command="{x:Bind Item.ToggleBookmarkCommand, Mode=OneWay}"
+                        IsEnabled="{x:Bind Item.CanBookmark, Mode=OneWay}"
+                        ToolTipService.ToolTip="{x:Bind local:MessageViews.BookmarkLabel(Item.IsBookmarked), Mode=OneWay}"
+                        AutomationProperties.Name="{x:Bind local:MessageViews.BookmarkLabel(Item.IsBookmarked), Mode=OneWay}">
+                    <FontIcon Glyph="{x:Bind local:MessageViews.BookmarkGlyph(Item.IsBookmarked), Mode=OneWay}" FontSize="14"
+                              Foreground="{x:Bind local:MessageViews.Highlight(Item.IsBookmarked), Mode=OneWay}" />
+                </Button>
+                <Button Background="Transparent" BorderThickness="0" ToolTipService.ToolTip="More actions"
+                        AutomationProperties.Name="More actions" AutomationProperties.AutomationId="MoreActions">
+                    <FontIcon Glyph="&#xE712;" FontSize="14" />
+                    <Button.Flyout>
+                        <MenuFlyout>
+                            <MenuFlyoutItem Text="Edit" Icon="Edit" Click="OnEditClick"
+                                            Visibility="{x:Bind local:MessageViews.Show(Item.CanEdit), Mode=OneWay}" />
+                            <MenuFlyoutItem Text="Delete" Icon="Delete" Command="{x:Bind Item.DeleteCommand, Mode=OneWay}"
+                                            Visibility="{x:Bind local:MessageViews.Show(Item.CanDelete), Mode=OneWay}" />
+                            <MenuFlyoutItem Text="View cross-post status" Command="{x:Bind Item.RefreshSyndicationCommand, Mode=OneWay}"
+                                            Visibility="{x:Bind local:MessageViews.Show(Item.IsOwn), Mode=OneWay}" />
+                            <MenuFlyoutItem Text="Refresh counts from other networks" Command="{x:Bind Item.RefreshExternalCountsCommand, Mode=OneWay}"
+                                            Visibility="{x:Bind local:MessageViews.Show(Item.IsCrossPosted), Mode=OneWay}" />
+                            <MenuFlyoutItem Text="Refresh link previews" Command="{x:Bind Item.RefreshLinkPreviewsCommand, Mode=OneWay}"
+                                            Visibility="{x:Bind local:MessageViews.Show(Item.IsOwn), Mode=OneWay}" />
+                            <MenuFlyoutItem Text="Report" Icon="Flag" Click="OnReportClick"
+                                            Visibility="{x:Bind local:MessageViews.Show(Item.CanReport), Mode=OneWay}" />
+                            <MenuFlyoutSeparator />
+                            <MenuFlyoutItem Text="Copy link" Icon="Link" Command="{x:Bind Item.CopyLinkCommand, Mode=OneWay}" />
+                            <MenuFlyoutItem Text="Copy embed code" Command="{x:Bind Item.CopyEmbedCommand, Mode=OneWay}"
+                                            IsEnabled="{x:Bind Item.CanCopyEmbed, Mode=OneWay}" />
+                            <MenuFlyoutItem Text="Create list from message" Command="{x:Bind Item.CreateListFromMessageCommand, Mode=OneWay}" />
+                        </MenuFlyout>
+                    </Button.Flyout>
+                </Button>
+            </StackPanel>
+
+            <TextBlock Text="{x:Bind Item.ErrorMessage, Mode=OneWay}" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
+                       Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                       Visibility="{x:Bind local:MessageViews.ShowText(Item.ErrorMessage), Mode=OneWay}" />
+            <TextBlock Text="{x:Bind Item.StatusMessage, Mode=OneWay}" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
+                       Visibility="{x:Bind local:MessageViews.ShowText(Item.StatusMessage), Mode=OneWay}" />
+        </StackPanel>
+    </Grid>
+</UserControl>

@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<local:ThreadPageBase
+    x:Class="InterlinedList.App.Views.Messages.ThreadPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:InterlinedList.App.Views.Messages"
+    xmlns:vm="using:InterlinedList.Presentation.Messages">
+
+    <Page.Resources>
+        <!-- A thread row: the card, or a "deleted" placeholder whose replies stay. -->
+        <DataTemplate x:Key="EntryTemplate" x:DataType="vm:ThreadEntryViewModel">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border Width="{x:Bind Indent}" BorderThickness="0,0,2,0" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                <StackPanel Grid.Column="1">
+                    <TextBlock Text="This message was deleted." Margin="12" FontStyle="Italic"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               Visibility="{x:Bind local:MessageViews.Show(IsDeleted)}" />
+                    <local:MessageCard Item="{x:Bind Item}" Visibility="{x:Bind local:MessageViews.Hide(IsDeleted)}" />
+                    <HyperlinkButton Content="Continue thread →" Margin="12,0,0,8" Tag="{x:Bind}" Click="OnContinueThreadClick"
+                                     Visibility="{x:Bind local:MessageViews.Show(ShowContinueThread)}" />
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+    </Page.Resources>
+
+    <ScrollViewer>
+        <StackPanel MaxWidth="{StaticResource ReadingWidth}" Margin="{StaticResource PageMargin}" Spacing="8">
+            <TextBlock Text="Thread" Style="{StaticResource TitleTextBlockStyle}" />
+            <InfoBar IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}" Severity="Error" IsClosable="False"
+                     Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" />
+            <ProgressRing IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}" HorizontalAlignment="Center" />
+
+            <ItemsControl ItemsSource="{x:Bind ViewModel.Ancestors}" ItemTemplate="{StaticResource EntryTemplate}"
+                          AutomationProperties.AutomationId="ThreadAncestors" />
+
+            <Border BorderThickness="2,0,0,0" BorderBrush="{ThemeResource AccentFillColorDefaultBrush}">
+                <local:MessageCard Item="{x:Bind ViewModel.Focus, Mode=OneWay}" AutomationProperties.AutomationId="ThreadFocus" />
+            </Border>
+
+            <local:ComposerPanel Composer="{x:Bind ViewModel.Composer}" />
+
+            <InfoBar IsOpen="{x:Bind ViewModel.HasNewReplies, Mode=OneWay}" Severity="Informational" IsClosable="True"
+                     Message="New replies arrived." />
+
+            <ItemsControl ItemsSource="{x:Bind ViewModel.Replies}" ItemTemplate="{StaticResource EntryTemplate}"
+                          AutomationProperties.AutomationId="ThreadReplies" />
+
+            <Button HorizontalAlignment="Center" Content="More replies" Command="{x:Bind ViewModel.LoadMoreRepliesCommand}"
+                    Visibility="{x:Bind local:MessageViews.Show(ViewModel.HasMoreReplies), Mode=OneWay}" />
+        </StackPanel>
+    </ScrollViewer>
+</local:ThreadPageBase>
