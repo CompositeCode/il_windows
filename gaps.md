@@ -8,7 +8,7 @@ This document tracks the gaps between what the il_windows client must implement 
 |---|---|
 | **Written from the perspective of** | The **il_windows** project — InterlinedList native Windows client (WinUI 3, .NET 10, MSI-installed) |
 | **Repository** | https://github.com/CompositeCode/il_windows |
-| **Revision** | 2 — 2026-12-06 (Revision 1: 2026-11-30, gap IDs G1–G30) |
+| **Revision** | 3 — 2026-12-18 (Revision 2: 2026-12-06; Revision 1: 2026-11-30, gap IDs G1–G30) |
 | **Compared** | `SPECIFICATION.md` Draft 2 against the native-app hand-off [`new-docs-for-apps.md`](https://github.com/CompositeCode/interlinedlist_v2/blob/docs/api-contract-for-native-apps/new-docs-for-apps.md), the developer guides and contract sources on branch `docs/api-contract-for-native-apps` ([PR #563](https://github.com/CompositeCode/interlinedlist_v2/pull/563)), and production `https://interlinedlist.com` |
 | **Cross-app tracking** | [InterlinedList_API_Feature_Gaps.md](https://github.com/CompositeCode/interlinedlist_v2/blob/docs/api-contract-for-native-apps/InterlinedList_API_Feature_Gaps.md) (il_windows items IL-W1–IL-W3) and [punch list #560](https://github.com/CompositeCode/interlinedlist_v2/issues/560) |
 
@@ -27,26 +27,28 @@ Severity reflects the impact on the il_windows client and its milestones, not on
 
 ## 1. Summary: what's still needed
 
-| # | Gap | Severity | Tracking | il_windows workaround (spec §) |
-|---|---|---|---|---|
-| G31 | New API contract not deployed to production | **Blocker** (for release) | [PR #563](https://github.com/CompositeCode/interlinedlist_v2/pull/563) | Generate and test against the branch or a local API (header, §16.1) |
-| G16 | Bluesky and X can't be linked from a native app | High | [#539](https://github.com/CompositeCode/interlinedlist_v2/issues/539) | Open the website's Integrations page (§10.7) |
-| G32 | In-app account deletion is broken server-side | High | No issue number in the hand-off | Open the website's account page (§10.2) |
-| G14 | No Windows push (WNS) | Medium | [#557](https://github.com/CompositeCode/interlinedlist_v2/issues/557) (IL-W1) | Toasts from realtime while the app or tray icon runs (§5.4, §10.5) |
-| G33 | Blog announcement cross-posting is ignored | Medium | No issue number in the hand-off | Hide "Cross-post the announcement" (§7.11) |
-| G35 | AI results can only be read over realtime | Medium | [#537](https://github.com/CompositeCode/interlinedlist_v2/issues/537) | Disable AI while the socket is down (§5.4, §8.2) |
-| G36 | Uploaded profile header images are never attached | Medium | [#533](https://github.com/CompositeCode/interlinedlist_v2/issues/533) | Hide **Upload header** (§10.1) |
-| G38 | A Markdown write can overwrite live co-edits | Medium | No issue number in the hand-off | Edit through Yjs; Markdown mode re-reads and warns (§5.6, §7.3) |
-| G20 | Member blogs have no `?tag=` filter | Medium | [#545](https://github.com/CompositeCode/interlinedlist_v2/issues/545) | Filter loaded pages client-side (§12) |
-| G27 | Two-factor status and handle cooldown not on `GET /v1/me` | Medium | [#535](https://github.com/CompositeCode/interlinedlist_v2/issues/535) | Infer from `mfa_not_enabled` / `429` (§10.1, §10.2) |
-| G40 | No test accounts for client development | Medium | [#546](https://github.com/CompositeCode/interlinedlist_v2/issues/546) | Personal account against a local API (§16.2) |
-| G41 | Numbered paging and totals capped at 10,000 rows; one sort key | Medium | — | Keyset paging past 10,000; single-key sort UI (§8.4, §8.5) |
-| G34 | No auto-thread ("N parts") preview endpoint | Low | [#542](https://github.com/CompositeCode/interlinedlist_v2/issues/542) | Show the tightest limit and a split warning, no count (§6.2) |
-| G15 | No `windows` `client_kind` | Low | [#556](https://github.com/CompositeCode/interlinedlist_v2/issues/556) (IL-W2) | Send `desktop` (§5.2) |
-| G37 | Quiet hours aren't enforced server-side | Low (for Windows today) | [#534](https://github.com/CompositeCode/interlinedlist_v2/issues/534) | Enforce locally for toasts (§10.5) |
-| G39 | Smaller known API issues (see §3) | Low | Various | Per item in §3 |
+**Revision 3 (2026-12-18).** The native-app contract is deployed to production (G31 resolved), and the API team closed most of the remaining issues on 2026-12-07. Status, checked against production `openapi.json` on 2026-12-18:
 
-There are no open documentation gaps left for il_windows. Everything above is either a deployment step, a missing feature or a server bug.
+| # | Gap | Status (2026-12-18) | Evidence | il_windows now (spec §) |
+|---|---|---|---|---|
+| G14 | No Windows push (WNS) | **Open** — Medium | [#557](https://github.com/CompositeCode/interlinedlist_v2/issues/557) open; `POST /v1/me/devices` providers are `apns`, `fcm`, `web_push` | Toasts from realtime while the app or tray icon runs (§5.4, §10.5) |
+| G41 | Numbered paging and totals capped at 10,000 rows; one sort key | **Open** — Medium | `offset` max 10,000; `sort` is one key | Keyset paging past 10,000; single-key sort (§8.4, §8.5) |
+| G38 | A Markdown write can overwrite live co-edits | **Open (by design)** — Medium | `PUT …/content` still checks the document `version` | Edit through Yjs; Markdown mode re-reads and warns (§5.6, §7.3) |
+| G39 | Smaller known API issues | Partly open — Low | Hand-off §5 | Per item in §3 |
+| G31 | Contract not deployed | **Resolved** | PR #563 merged 2026-12-06; `/v1/asyncapi.json`, `/v1/doc-schema.json` live | Client generated from production |
+| G32 | In-app account deletion broken | **Resolved (per contract)** | `POST /v1/me/deletion` documented as scheduling deletion with step-up | In-app deletion with step-up (§10.2) |
+| G33 | Blog announcement cross-posting ignored | **Resolved (per contract)** | `announce {text, syndication}` | Offer announcement text and cross-post targets (§7.11) |
+| G16 | Bluesky and X can't be linked natively | **Resolved** | [#539](https://github.com/CompositeCode/interlinedlist_v2/issues/539) closed; `NativeLinkProvider` has `bluesky`, `twitter` | In-app linking for all five (§10.7) |
+| G35 | AI results only over realtime | **Resolved** | [#537](https://github.com/CompositeCode/interlinedlist_v2/issues/537) closed; `GET /v1/ai/generations/{id}` | Poll when realtime is down (§8.2) |
+| G36 | Header images never attached | **Resolved** | [#533](https://github.com/CompositeCode/interlinedlist_v2/issues/533) closed | **Upload header** shown (§10.1) |
+| G20 | No member-blog `?tag=` | **Resolved** | [#545](https://github.com/CompositeCode/interlinedlist_v2/issues/545) closed; `tag` on `GET /v1/users/{id}/blog` | Server-side tag filter (§12) |
+| G27 | Two-factor status and handle cooldown | **Resolved** | [#535](https://github.com/CompositeCode/interlinedlist_v2/issues/535) closed; `EmailState.mfa_enabled`, `Me.handle_change_available_at` | Shown on Account and Profile (§10.1, §10.2) |
+| G40 | No test accounts | **Resolved** | [#546](https://github.com/CompositeCode/interlinedlist_v2/issues/546) closed | Use for manual testing; automated E2E uses the in-process fake API |
+| G34 | No auto-thread preview | **Resolved** | [#542](https://github.com/CompositeCode/interlinedlist_v2/issues/542) closed; `POST /v1/messages:split-preview` | Composer shows "auto-threads as N parts" (§6.2) |
+| G15 | No `windows` `client_kind` | **Resolved** | [#556](https://github.com/CompositeCode/interlinedlist_v2/issues/556) closed | Sends `client_kind: "windows"` (§5.2) |
+| G37 | Quiet hours not enforced server-side | **Resolved** | [#534](https://github.com/CompositeCode/interlinedlist_v2/issues/534) closed | Still applied locally to app-raised toasts (§10.5) |
+
+The detailed write-ups in §3 below are kept as written in Revision 2 for the record; where this table says **Resolved**, the table wins.
 
 ---
 
