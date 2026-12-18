@@ -21,6 +21,7 @@ public partial class App : Application
     {
         InitializeComponent();
         Current = this;
+        TaskScheduler.UnobservedTaskException += (_, e) => Log.Error(e.Exception, "Unobserved task exception");
         UnhandledException += (_, e) =>
         {
             Log.Error(e.Exception, "Unhandled exception");
@@ -47,6 +48,8 @@ public partial class App : Application
     {
         try { SetCurrentProcessExplicitAppUserModelID(AppUserModelId); } catch (Exception) { }
         Services = ConfigureServices();
+        InterlinedList.Presentation.ViewModels.ViewModelBase.ErrorObserved += (vm, e) =>
+            Log.Warning("{ViewModel}: {Code} {Status} {Message} (request {RequestId})", vm.GetType().Name, e.Code, (int)e.Status, e.Message, e.RequestId);
         RegisterNotifications();
 
         _window = new MainWindow();

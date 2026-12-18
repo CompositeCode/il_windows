@@ -11,6 +11,9 @@ public abstract partial class ViewModelBase : ObservableObject
     [ObservableProperty] private string? _errorMessage;
     [ObservableProperty] private string? _statusMessage;
 
+    /// <summary>Every API error a view model shows; the app logs these.</summary>
+    public static event Action<ViewModelBase, ApiException>? ErrorObserved;
+
     /// <summary>The last API error, for tests and conflict handling.</summary>
     public ApiException? LastError { get; private set; }
 
@@ -33,6 +36,7 @@ public abstract partial class ViewModelBase : ObservableObject
         {
             LastError = e;
             ErrorMessage = ErrorPresenter.Describe(e);
+            ErrorObserved?.Invoke(this, e);
             return false;
         }
         catch (OperationCanceledException)

@@ -127,13 +127,36 @@ public sealed class AppUnderTest : IAsyncDisposable
         Retry.WhileNull(() => Find(automationId), timeout ?? Timeout, TimeSpan.FromMilliseconds(250),
             throwOnTimeout: true, ignoreException: true, timeoutMessage: $"No element with AutomationId '{automationId}'.").Result!;
 
-    public void WaitUntilGone(string automationId, TimeSpan? timeout = null) =>
-        Retry.WhileFalse(() => Find(automationId) is not { IsOffscreen: false }, timeout ?? Timeout, TimeSpan.FromMilliseconds(250),
-            throwOnTimeout: true, ignoreException: true, timeoutMessage: $"'{automationId}' is still on screen.");
+    public void WaitUntilGone(string automationId, TimeSpan? timeout = null)
+    {
+        var gone = Retry.WhileFalse(() => Find(automationId) is not { IsOffscreen: false }, timeout ?? Timeout, TimeSpan.FromMilliseconds(250),
+            throwOnTimeout: false, ignoreException: true).Result;
+        if (!gone) throw new TimeoutException($"'{automationId}' is still on screen. Visible text: {VisibleText()}");
+    }
 
-    public void WaitUntil(Func<bool> condition, string what, TimeSpan? timeout = null) =>
-        Retry.WhileFalse(condition, timeout ?? Timeout, TimeSpan.FromMilliseconds(250),
-            throwOnTimeout: true, ignoreException: true, timeoutMessage: "Timed out waiting for " + what);
+    /// <summary>Every visible text on the window, for failure messages (shows error banners).</summary>
+    public string VisibleText()
+    {
+        try
+        {
+            return string.Join(" | ", Window.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.Text))
+                .Where(e => !e.IsOffscreen)
+                .Select(e => e.Name)
+                .Where(n => !string.IsNullOrWhiteSpace(n))
+                .Take(40));
+        }
+        catch (Exception e)
+        {
+            return "(couldn't read: " + e.Message + ")";
+        }
+    }
+
+    public void WaitUntil(Func<bool> condition, string what, TimeSpan? timeout = null)
+    {
+        var ok = Retry.WhileFalse(condition, timeout ?? Timeout, TimeSpan.FromMilliseconds(250),
+            throwOnTimeout: false, ignoreException: true).Result;
+        if (!ok) throw new TimeoutException($"Timed out waiting for {what}. Visible text: {VisibleText()}");
+    }
 
     /// <summary>Sets a text box through the Value pattern, or types when the control doesn't offer one (PasswordBox).</summary>
     public void EnterText(string automationId, string text)

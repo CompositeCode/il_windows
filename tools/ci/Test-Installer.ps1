@@ -45,7 +45,11 @@ $runKey = 'Registry::HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion
 
 function Step([string] $text) { Write-Host "::group::[$scope] $text" }
 function EndStep { Write-Host '::endgroup::' }
-function Fail([string] $text) { throw "[$scope] $text" }
+function Fail([string] $text) {
+    $logDir = Join-Path $env:LOCALAPPDATA 'InterlinedList\logs'
+    if (Test-Path $logDir) { Get-ChildItem $logDir -Filter *.log | ForEach-Object { Write-Host "── $($_.Name)"; Get-Content $_.FullName -Tail 60 } }
+    throw "[$scope] $text"
+}
 function Assert-True([bool] $condition, [string] $text) {
     if (-not $condition) { Fail $text }
     Write-Host "  ok: $text"
