@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="InterlinedList.App.Views.Lists.FieldEditorPanel"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:InterlinedList.App.Views.Lists"
+    xmlns:vm="using:InterlinedList.Presentation.Lists">
+
+    <StackPanel x:Name="Root" Spacing="10" Visibility="Collapsed">
+        <InfoBar IsOpen="{x:Bind Field.Error, Mode=OneWay, Converter={StaticResource NullToBool}}" Severity="Error" IsClosable="False"
+                 Message="{x:Bind Field.Error, Mode=OneWay}" AutomationProperties.AutomationId="FieldError" />
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <TextBox Header="Label" MaxLength="120" Text="{x:Bind Field.Label, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                     AutomationProperties.AutomationId="FieldLabel" />
+            <TextBox Grid.Column="1" Header="Key" MaxLength="63" Text="{x:Bind Field.Key, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                     IsEnabled="{x:Bind Field.KeyEditable, Mode=OneWay}" AutomationProperties.AutomationId="FieldKey"
+                     ToolTipService.ToolTip="Lowercase letters, digits and _, starting with a letter. Can't change after the field is created." />
+            <ComboBox Grid.Column="2" Header="Type" ItemsSource="{x:Bind vm:FieldEditorViewModel.TypeChoiceItems}" HorizontalAlignment="Stretch"
+                      SelectedItem="{x:Bind Field.SelectedTypeChoice, Mode=TwoWay}" AutomationProperties.AutomationId="FieldType" />
+        </Grid>
+        <StackPanel Orientation="Horizontal" Spacing="24">
+            <CheckBox Content="Required" IsChecked="{x:Bind Field.Required, Mode=TwoWay}" AutomationProperties.AutomationId="FieldRequired" />
+            <CheckBox Content="Hidden from forms and default views" IsChecked="{x:Bind Field.Hidden, Mode=TwoWay}" AutomationProperties.AutomationId="FieldHidden" />
+        </StackPanel>
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <TextBox Header="Placeholder" MaxLength="200" Text="{x:Bind Field.Placeholder, Mode=TwoWay}" />
+            <TextBox Grid.Column="1" Header="Help text" MaxLength="1000" Text="{x:Bind Field.HelpText, Mode=TwoWay}" />
+        </Grid>
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBox Header="Default value" Text="{x:Bind Field.DefaultValueText, Mode=TwoWay}" AutomationProperties.AutomationId="FieldDefault" />
+            <ComboBox Grid.Column="1" Header="Or a dynamic default" ItemsSource="{x:Bind Field.DynamicDefaultOptions, Mode=OneWay}"
+                      SelectedItem="{x:Bind Field.DynamicDefaultChoice, Mode=TwoWay}" MinWidth="160"
+                      Visibility="{x:Bind local:ListsXaml.Visible(Field.HasDynamicDefaults), Mode=OneWay}" />
+        </Grid>
+
+        <!-- Options (select, multi-select, priority) -->
+        <StackPanel Spacing="6" Visibility="{x:Bind local:ListsXaml.Visible(Field.ShowOptions), Mode=OneWay}">
+            <TextBlock Text="Options" Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <ItemsControl ItemsSource="{x:Bind Field.Options, Mode=OneWay}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:FieldOptionViewModel">
+                        <Grid ColumnSpacing="8" Margin="0,2">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="24" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Ellipse Width="14" Height="14" Fill="{x:Bind local:ListsXaml.Color(Color), Mode=OneWay}" />
+                            <TextBox Grid.Column="1" PlaceholderText="Value" Text="{x:Bind Value, Mode=TwoWay}" AutomationProperties.Name="Option value" />
+                            <TextBox Grid.Column="2" PlaceholderText="Label" Text="{x:Bind Label, Mode=TwoWay}" AutomationProperties.Name="Option label" />
+                            <TextBox Grid.Column="3" PlaceholderText="#RRGGBB" Text="{x:Bind Color, Mode=TwoWay}" AutomationProperties.Name="Option colour" />
+                            <Button Grid.Column="4" Click="OnRemoveOptionClick" ToolTipService.ToolTip="Remove option" AutomationProperties.Name="Remove option">
+                                <FontIcon Glyph="&#xE711;" FontSize="12" />
+                            </Button>
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button Content="Add option" Command="{x:Bind Field.AddOptionCommand, Mode=OneWay}" AutomationProperties.AutomationId="AddOption" />
+        </StackPanel>
+
+        <!-- Validation -->
+        <Expander Header="Validation" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+            <StackPanel Spacing="8">
+                <Grid ColumnSpacing="12" Visibility="{x:Bind local:ListsXaml.Visible(Field.ShowNumberRange), Mode=OneWay}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <NumberBox Header="Minimum" Value="{x:Bind Field.MinBox, Mode=TwoWay}" SpinButtonPlacementMode="Compact" />
+                    <NumberBox Grid.Column="1" Header="Maximum" Value="{x:Bind Field.MaxBox, Mode=TwoWay}" SpinButtonPlacementMode="Compact" />
+                </Grid>
+                <CheckBox Content="Whole numbers only" IsChecked="{x:Bind Field.Integer, Mode=TwoWay}"
+                          Visibility="{x:Bind local:ListsXaml.Visible(Field.ShowInteger), Mode=OneWay}" />
+                <Grid ColumnSpacing="12" Visibility="{x:Bind local:ListsXaml.Visible(Field.ShowTextLength), Mode=OneWay}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="2*" />
+                    </Grid.ColumnDefinitions>
+                    <NumberBox Header="Min length" Value="{x:Bind Field.MinLengthBox, Mode=TwoWay}" Minimum="0" />
+                    <NumberBox Grid.Column="1" Header="Max length" Value="{x:Bind Field.MaxLengthBox, Mode=TwoWay}" Minimum="1" />
+                    <TextBox Grid.Column="2" Header="Pattern (regular expression)" Text="{x:Bind Field.Pattern, Mode=TwoWay}" />
+                </Grid>
+                <CheckBox Content="Allow several values" IsChecked="{x:Bind Field.Multiple, Mode=TwoWay}"
+                          Visibility="{x:Bind local:ListsXaml.Visible(Field.ShowMultiple), Mode=OneWay}" />
+                <NumberBox Header="Most selections" Value="{x:Bind Field.MaxSelectionsBox, Mode=TwoWay}" Minimum="1" HorizontalAlignment="Left" MinWidth="160"
+                           Visibility="{x:Bind local:ListsXaml.Visible(Field.ShowMaxSelections), Mode=OneWay}" />
+                <TextBox Header="Currency (ISO code, e.g. USD)" MaxLength="3" Text="{x:Bind Field.Currency, Mode=TwoWay}" HorizontalAlignment="Left" MinWidth="160"
+                         Visibility="{x:Bind local:ListsXaml.Visible(Field.ShowCurrency), Mode=OneWay}" />
+                <TextBox Header="Links to rows in list (ID l_…)" Text="{x:Bind Field.TargetListId, Mode=TwoWay}"
+                         Visibility="{x:Bind local:ListsXaml.Visible(Field.ShowTarget), Mode=OneWay}" />
+            </StackPanel>
+        </Expander>
+
+        <!-- Show this field when… -->
+        <CheckBox Content="Show this field only when…" IsChecked="{x:Bind Field.HasVisibilityRule, Mode=TwoWay}"
+                  AutomationProperties.AutomationId="FieldHasRule" />
+        <local:RuleGroupView Group="{x:Bind Field.Visibility.Root, Mode=OneWay}"
+                             Visibility="{x:Bind local:ListsXaml.Visible(Field.HasVisibilityRule), Mode=OneWay}" />
+    </StackPanel>
+</UserControl>

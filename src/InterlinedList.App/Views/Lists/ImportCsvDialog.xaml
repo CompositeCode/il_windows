@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ContentDialog
+    x:Class="InterlinedList.App.Views.Lists.ImportCsvDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:InterlinedList.App.Views.Lists"
+    xmlns:vm="using:InterlinedList.Presentation.Lists"
+    Title="Import CSV"
+    PrimaryButtonText="Import"
+    CloseButtonText="Cancel"
+    DefaultButton="Primary"
+    PrimaryButtonClick="OnImportClick">
+
+    <ScrollViewer MaxHeight="560" MinWidth="520">
+        <StackPanel Spacing="10">
+            <TextBlock TextWrapping="Wrap">
+                <Run Text="{x:Bind Import.FileName}" FontWeight="SemiBold" />
+                <Run Text="·" />
+                <Run Text="{x:Bind Import.RowCount}" />
+                <Run Text="rows. Choose the field for each column. Every row is checked first; nothing is added unless all of them fit." />
+            </TextBlock>
+            <InfoBar IsOpen="{x:Bind Import.HasError, Mode=OneWay}" Severity="Error" IsClosable="False" Message="{x:Bind Import.ErrorMessage, Mode=OneWay}" />
+            <ItemsControl ItemsSource="{x:Bind Import.RowErrors}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                        <TextBlock Text="{x:Bind}" Foreground="{ThemeResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <ItemsControl ItemsSource="{x:Bind Import.Mappings}" AutomationProperties.AutomationId="ColumnMappings">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ColumnMappingViewModel">
+                        <Grid ColumnSpacing="12" Margin="0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="{x:Bind Column}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                <TextBlock Text="{x:Bind Sample}" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                            <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" Loaded="OnMappingLoaded" SelectionChanged="OnMappingChanged"
+                                      AutomationProperties.Name="{x:Bind Column}" />
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <ProgressBar Value="{x:Bind Import.Progress, Mode=OneWay}" Maximum="1" Visibility="{x:Bind local:ListsXaml.Visible(Import.IsBusy), Mode=OneWay}" />
+        </StackPanel>
+    </ScrollViewer>
+</ContentDialog>
