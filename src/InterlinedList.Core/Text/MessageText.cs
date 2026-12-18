@@ -33,7 +33,8 @@ public static partial class MessageText
         if (caret < 0 || caret > text.Length) return null;
         var start = caret;
         while (start > 0 && !char.IsWhiteSpace(text[start - 1])) start--;
-        if (start >= text.Length || text[start] != trigger) return null;
+        // A caret right before the trigger isn't inside the token.
+        if (start == caret || start >= text.Length || text[start] != trigger) return null;
         return (start, text[(start + 1)..caret]);
     }
 

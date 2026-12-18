@@ -1,0 +1,42 @@
+<Project Sdk="WixToolset.Sdk/6.0.2">
+  <!--
+    InterlinedList-Setup-{version}.exe (spec §15.1): installs the Microsoft Edge WebView2 Runtime
+    when it's missing, then the MSI for the machine's architecture.
+
+      dotnet build src/InterlinedList.Installer/Bundle/InterlinedList.Bundle.wixproj -c Release
+        -p:MsiX64=<path to x64 .msi> -p:MsiArm64=<path to arm64 .msi>
+        [-p:WebView2Bootstrapper=<MicrosoftEdgeWebview2Setup.exe>]   (downloaded when omitted)
+  -->
+  <PropertyGroup>
+    <OutputType>Bundle</OutputType>
+    <Platform Condition="'$(Platform)' == '' or '$(Platform)' == 'AnyCPU'">x86</Platform>
+    <InstallerPlatform>x86</InstallerPlatform>
+    <ProductVersion Condition="'$(ProductVersion)' == ''">$(Version)</ProductVersion>
+    <OutputName>InterlinedList-Setup-$(ProductVersion)</OutputName>
+    <AppIcon>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..\InterlinedList.App\Assets\AppIcon.ico'))</AppIcon>
+    <WebView2BootstrapperUrl>https://go.microsoft.com/fwlink/p/?LinkId=2124703</WebView2BootstrapperUrl>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="WixToolset.Util.wixext" />
+    <PackageReference Include="WixToolset.BootstrapperApplications.wixext" />
+  </ItemGroup>
+
+  <!-- Resolve inputs right before compiling so a downloaded bootstrapper can be used. -->
+  <Target Name="PrepareBundleInputs" BeforeTargets="CoreCompile">
+    <Error Condition="'$(MsiX64)' == '' and '$(MsiArm64)' == ''" Text="Pass -p:MsiX64=&lt;msi&gt; and/or -p:MsiArm64=&lt;msi&gt;." />
+    <Error Condition="'$(MsiX64)' != '' and !Exists('$(MsiX64)')" Text="MsiX64 not found: $(MsiX64)" />
+    <Error Condition="'$(MsiArm64)' != '' and !Exists('$(MsiArm64)')" Text="MsiArm64 not found: $(MsiArm64)" />
+
+    <DownloadFile Condition="'$(WebView2Bootstrapper)' == ''" SourceUrl="$(WebView2BootstrapperUrl)"
+                  DestinationFolder="$(IntermediateOutputPath)" DestinationFileName="MicrosoftEdgeWebview2Setup.exe" Retries="3">
+      <Output TaskParameter="DownloadedFile" ItemName="_WebView2Downloaded" />
+    </DownloadFile>
+    <PropertyGroup>
+      <WebView2Bootstrapper Condition="'$(WebView2Bootstrapper)' == ''">@(_WebView2Downloaded->'%(FullPath)')</WebView2Bootstrapper>
+      <DefineConstants>$(DefineConstants);ProductVersion=$(ProductVersion);AppIcon=$(AppIcon);WebView2Bootstrapper=$([System.IO.Path]::GetFullPath('$(WebView2Bootstrapper)'))</DefineConstants>
+      <DefineConstants Condition="'$(MsiX64)' != ''">$(DefineConstants);MsiX64=$([System.IO.Path]::GetFullPath('$(MsiX64)'))</DefineConstants>
+      <DefineConstants Condition="'$(MsiArm64)' != ''">$(DefineConstants);MsiArm64=$([System.IO.Path]::GetFullPath('$(MsiArm64)'))</DefineConstants>
+    </PropertyGroup>
+  </Target>
+</Project>

@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  InterlinedList for Windows (spec §15).
+
+  Per-machine by default (C:\Program Files\InterlinedList). Per-user without admin rights:
+    msiexec /i InterlinedList-x.y.z-x64.msi MSIINSTALLPERUSER=1      (to %LOCALAPPDATA%\Programs\InterlinedList)
+  Desktop shortcut (off by default, remembered on upgrade):  DESKTOPSHORTCUT=1
+  Remove this user's local data on uninstall:                msiexec /x … REMOVEUSERDATA=1
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+
+  <?define AppId = "CompositeCode.InterlinedList" ?>
+  <?define ExeName = "InterlinedList.exe" ?>
+  <!-- Microsoft Edge WebView2 Runtime client id (EdgeUpdate). -->
+  <?define WebView2ClientKey = "Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" ?>
+
+  <Package Name="InterlinedList"
+           Manufacturer="CompositeCode"
+           Version="$(var.ProductVersion)"
+           UpgradeCode="C2DD20E2-9D66-454D-ACA0-981E1D783243"
+           Scope="perUserOrMachine"
+           InstallerVersion="500"
+           Language="1033">
+
+    <SummaryInformation Description="InterlinedList for Windows" Manufacturer="CompositeCode" />
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of InterlinedList is already installed. Uninstall it first to install this version." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <!-- ── Apps & Features ── -->
+    <Icon Id="AppIcon.ico" SourceFile="$(var.AppIcon)" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon.ico" />
+    <Property Id="ARPHELPLINK" Value="https://interlinedlist.com/help" />
+    <Property Id="ARPURLINFOABOUT" Value="https://interlinedlist.com" />
+    <Property Id="ARPURLUPDATEINFO" Value="https://github.com/CompositeCode/il_windows/releases" />
+    <Property Id="ARPCOMMENTS" Value="Messages, documents and lists from InterlinedList." />
+    <Property Id="ARPNOMODIFY" Value="1" />
+
+    <!-- ── Public properties ── -->
+    <Property Id="DESKTOPSHORTCUT" Secure="yes" />
+    <Property Id="REMOVEUSERDATA" Secure="yes" />
+    <Property Id="SKIPWEBVIEW2CHECK" Secure="yes" />
+
+    <!-- Remember the desktop shortcut choice across upgrades (per-machine or per-user installs). -->
+    <Property Id="DESKTOPSHORTCUT_MACHINE">
+      <RegistrySearch Id="DesktopShortcutMachine" Root="HKLM" Key="Software\CompositeCode\InterlinedList" Name="DesktopShortcut" Type="raw" />
+    </Property>
+    <Property Id="DESKTOPSHORTCUT_USER">
+      <RegistrySearch Id="DesktopShortcutUser" Root="HKCU" Key="Software\CompositeCode\InterlinedList" Name="DesktopShortcut" Type="raw" />
+    </Property>
+    <SetProperty Id="DESKTOPSHORTCUT" Value="1" After="AppSearch" Sequence="both"
+                 Condition="NOT DESKTOPSHORTCUT AND (DESKTOPSHORTCUT_MACHINE = &quot;#1&quot; OR DESKTOPSHORTCUT_USER = &quot;#1&quot;)" />
+
+    <!-- ── WebView2 is required (the setup .exe installs it; the plain MSI only checks) ── -->
+    <Property Id="WEBVIEW2_MACHINE">
+      <RegistrySearch Id="WebView2Machine" Root="HKLM" Key="SOFTWARE\$(var.WebView2ClientKey)" Name="pv" Type="raw" Bitness="always32" />
+    </Property>
+    <Property Id="WEBVIEW2_USER">
+      <RegistrySearch Id="WebView2User" Root="HKCU" Key="Software\$(var.WebView2ClientKey)" Name="pv" Type="raw" />
+    </Property>
+    <Launch Condition="Installed OR SKIPWEBVIEW2CHECK OR (WEBVIEW2_MACHINE AND WEBVIEW2_MACHINE &lt;&gt; &quot;0.0.0.0&quot;) OR (WEBVIEW2_USER AND WEBVIEW2_USER &lt;&gt; &quot;0.0.0.0&quot;)"
+            Message="InterlinedList needs the Microsoft Edge WebView2 Runtime. Install it from https://go.microsoft.com/fwlink/p/?LinkId=2124703 or use InterlinedList-Setup.exe, which installs it for you." />
+
+    <!-- ── Locations ── -->
+    <!-- ProgramFiles64Folder is redirected to %LOCALAPPDATA%\Programs for per-user installs. -->
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="InterlinedList" />
+    </StandardDirectory>
+
+    <Feature Id="Main" Title="InterlinedList" AllowAbsent="no">
+      <ComponentGroupRef Id="AppFiles" />
+      <ComponentGroupRef Id="Shortcuts" />
+      <ComponentGroupRef Id="Registration" />
+      <ComponentGroupRef Id="Cleanup" />
+    </Feature>
+  </Package>
+
+  <!-- The self-contained publish folder, passed as -p:AppPublishDir (bind path "app"). -->
+  <Fragment>
+    <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
+      <Files Include="!(bindpath.app)\**">
+        <Exclude Files="!(bindpath.app)\**\*.pdb" />
+      </Files>
+    </ComponentGroup>
+  </Fragment>
+
+  <Fragment>
+    <ComponentGroup Id="Shortcuts">
+      <Component Id="StartMenuShortcut" Directory="ProgramMenuFolder">
+        <!-- The AppUserModelID lets an unpackaged app raise toasts (spec §15.2). -->
+        <Shortcut Id="StartMenuShortcut" Name="InterlinedList" Description="InterlinedList for Windows"
+                  Target="[INSTALLFOLDER]$(var.ExeName)" WorkingDirectory="INSTALLFOLDER">
+          <ShortcutProperty Key="System.AppUserModel.ID" Value="$(var.AppId)" />
+        </Shortcut>
+        <RegistryValue Root="HKMU" Key="Software\CompositeCode\InterlinedList" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+
+      <Component Id="DesktopShortcut" Directory="DesktopFolder" Condition="DESKTOPSHORTCUT = &quot;1&quot;">
+        <Shortcut Id="DesktopShortcut" Name="InterlinedList" Description="InterlinedList for Windows"
+                  Target="[INSTALLFOLDER]$(var.ExeName)" WorkingDirectory="INSTALLFOLDER">
+          <ShortcutProperty Key="System.AppUserModel.ID" Value="$(var.AppId)" />
+        </Shortcut>
+        <RegistryValue Root="HKMU" Key="Software\CompositeCode\InterlinedList" Name="DesktopShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+  </Fragment>
+
+  <Fragment>
+    <ComponentGroup Id="Registration" Directory="INSTALLFOLDER">
+      <!--
+        interlinedlist: links (OAuth account linking returns here, spec §4.4). HKCR resolves to
+        HKLM\Software\Classes per-machine and HKCU\Software\Classes per-user.
+      -->
+      <Component Id="UriScheme">
+        <RegistryKey Root="HKCR" Key="interlinedlist">
+          <RegistryValue Type="string" Value="URL:InterlinedList" KeyPath="yes" />
+          <RegistryValue Name="URL Protocol" Type="string" Value="" />
+          <RegistryValue Key="DefaultIcon" Type="string" Value="&quot;[INSTALLFOLDER]$(var.ExeName)&quot;,0" />
+          <RegistryValue Key="shell\open\command" Type="string" Value="&quot;[INSTALLFOLDER]$(var.ExeName)&quot; &quot;%1&quot;" />
+        </RegistryKey>
+      </Component>
+
+      <Component Id="InstallInfo">
+        <RegistryKey Root="HKMU" Key="Software\CompositeCode\InterlinedList">
+          <RegistryValue Name="InstallFolder" Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
+          <RegistryValue Name="Version" Type="string" Value="$(var.ProductVersion)" />
+        </RegistryKey>
+      </Component>
+    </ComponentGroup>
+  </Fragment>
+
+  <Fragment>
+    <ComponentGroup Id="Cleanup" Directory="INSTALLFOLDER">
+      <!--
+        REMOVEUSERDATA=1 removes %LOCALAPPDATA%\InterlinedList (cache, logs) for the user running
+        the uninstall. Credential Manager entries are removed by the app's "Sign out of all accounts
+        and remove local data" (spec §15.3).
+      -->
+      <Component Id="UserDataCleanup">
+        <RegistryValue Root="HKMU" Key="Software\CompositeCode\InterlinedList" Name="UserDataCleanup" Type="integer" Value="1" KeyPath="yes" />
+        <util:RemoveFolderEx On="uninstall" Property="USERDATAFOLDER" Condition="REMOVEUSERDATA = &quot;1&quot;" />
+      </Component>
+    </ComponentGroup>
+
+    <SetProperty Id="USERDATAFOLDER" Value="[LocalAppDataFolder]InterlinedList" After="AppSearch" Sequence="execute"
+                 Condition="REMOVEUSERDATA = &quot;1&quot; AND REMOVE ~= &quot;ALL&quot;" />
+
+    <!--
+      Per-user state the app writes at run time, removed on a real uninstall (not an upgrade):
+      the "Start with Windows" Run value and the toast registration under the AppUserModelID.
+      Deferred and impersonated, so HKCU is the person uninstalling; failures are ignored
+      (the values usually don't exist).
+    -->
+    <SetProperty Id="RemoveRunValue" Before="RemoveRunValue" Sequence="execute"
+                 Value="&quot;[System64Folder]reg.exe&quot; delete &quot;HKCU\Software\Microsoft\Windows\CurrentVersion\Run&quot; /v InterlinedList /f" />
+    <CustomAction Id="RemoveRunValue" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixQuietExec"
+                  Execute="deferred" Impersonate="yes" Return="ignore" />
+
+    <SetProperty Id="RemoveToastRegistration" Before="RemoveToastRegistration" Sequence="execute"
+                 Value="&quot;[System64Folder]reg.exe&quot; delete &quot;HKCU\Software\Classes\AppUserModelId\$(var.AppId)&quot; /f" />
+    <CustomAction Id="RemoveToastRegistration" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixQuietExec"
+                  Execute="deferred" Impersonate="yes" Return="ignore" />
+
+    <InstallExecuteSequence>
+      <Custom Action="RemoveRunValue" Before="RemoveRegistryValues" Condition="REMOVE ~= &quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="RemoveToastRegistration" After="RemoveRunValue" Condition="REMOVE ~= &quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+    </InstallExecuteSequence>
+  </Fragment>
+</Wix>

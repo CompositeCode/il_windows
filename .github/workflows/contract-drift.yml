@@ -1,0 +1,117 @@
+name: contract-drift
+
+# Weekly check that the API contract the client was built from (tools/contracts/) still matches
+# what interlinedlist.com serves (spec §16.1). Opens (or updates) an issue when it doesn't.
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"   # Mondays 06:17 UTC
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: Server to compare against
+        default: https://interlinedlist.com
+        required: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    env:
+      BASE_URL: ${{ inputs.base_url || 'https://interlinedlist.com' }}
+      GH_TOKEN: ${{ github.token }}
+      ISSUE_TITLE: "API contract drift: the published contract no longer matches tools/contracts"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download the published contract
+        id: download
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p drift/published
+          missing=()
+          for name in openapi asyncapi doc-schema; do
+            status=$(curl -sS -L -o "drift/published/$name.json" -w '%{http_code}' "$BASE_URL/v1/$name.json" || echo 000)
+            if [ "$status" != "200" ] || ! jq empty "drift/published/$name.json" 2>/dev/null; then
+              echo "::warning::$BASE_URL/v1/$name.json answered $status (not deployed yet?); skipping it"
+              rm -f "drift/published/$name.json"
+              missing+=("$name")
+            fi
+          done
+          echo "missing=${missing[*]:-}" >> "$GITHUB_OUTPUT"
+
+      - name: Compare with tools/contracts
+        id: compare
+        shell: bash
+        run: |
+          set -euo pipefail
+          changed=()
+          : > drift/summary.md
+          for f in drift/published/*.json; do
+            [ -e "$f" ] || continue
+            name=$(basename "$f" .json)
+            jq -S . "tools/contracts/$name.json" > "drift/$name.committed.json"
+            jq -S . "$f" > "drift/$name.published.json"
+            if ! diff -u "drift/$name.committed.json" "drift/$name.published.json" > "drift/$name.diff"; then
+              changed+=("$name")
+              lines=$(grep -c '^[+-][^+-]' "drift/$name.diff" || true)
+              echo "- \`$name.json\`: $lines changed lines" >> drift/summary.md
+            fi
+          done
+          schema_changed=false
+          if [ -f drift/published/doc-schema.json ]; then
+            old=$(jq -r .schema_version tools/contracts/doc-schema.json)
+            new=$(jq -r .schema_version drift/published/doc-schema.json)
+            if [ "$old" != "$new" ]; then
+              schema_changed=true
+              echo "- **Editor schema_version changed: \`$old\` → \`$new\`.** The editor bundle must be updated before documents can be co-edited safely." >> drift/summary.md
+            fi
+          fi
+          if [ -f drift/published/openapi.json ]; then
+            python3 tools/gen_models.py drift/published/openapi.json drift/Models.g.cs
+            if ! diff -q src/InterlinedList.Core/Models/Generated/Models.g.cs drift/Models.g.cs > /dev/null; then
+              echo "- Regenerating the models changes \`Models.g.cs\` (\`python3 tools/gen_models.py\`)." >> drift/summary.md
+            fi
+          fi
+          echo "changed=${changed[*]:-}" >> "$GITHUB_OUTPUT"
+          echo "schema_changed=$schema_changed" >> "$GITHUB_OUTPUT"
+          cat drift/summary.md
+
+      - uses: actions/upload-artifact@v4
+        if: steps.compare.outputs.changed != ''
+        with:
+          name: contract-drift
+          path: drift/
+          retention-days: 30
+
+      - name: Open or update the drift issue
+        if: steps.compare.outputs.changed != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          {
+            echo "The contract served by $BASE_URL differs from \`tools/contracts/\`:"
+            echo
+            cat drift/summary.md
+            echo
+            echo "Diffs and the regenerated models are attached to [this run]($run_url) (artifact \`contract-drift\`)."
+            echo "To update: copy the published files into \`tools/contracts/\`, run \`python3 tools/gen_models.py\`, fix the build, and check SPECIFICATION.md and gaps.md."
+          } > drift/issue.md
+          existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$ISSUE_TITLE\" in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --repo "$GITHUB_REPOSITORY" --body-file drift/issue.md
+            echo "Commented on #$existing"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$ISSUE_TITLE" --body-file drift/issue.md
+          fi
+
+      - name: Fail on an editor schema change
+        if: steps.compare.outputs.schema_changed == 'true'
+        run: |
+          echo "::error::The editor schema_version changed; update src/InterlinedList.Editor for the new schema."
+          exit 1

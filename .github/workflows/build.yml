@@ -24,29 +24,45 @@ jobs:
           global-json-file: global.json
       - name: Unit and end-to-end tests
         shell: bash
+        # Every test project that isn't Windows-only: Core, Api, Realtime, Data, E2E, and any added later.
         run: |
-          set -e
+          set -euo pipefail
+          ran=()
           for p in tests/*/; do
             if grep -q '<IsTestProject>true' "$p"/*.csproj 2>/dev/null && ! grep -q 'net10.0-windows' "$p"/*.csproj; then
               echo "::group::$p"
               dotnet test --project "$p" -c Release
               echo "::endgroup::"
+              ran+=("$p")
             fi
           done
+          printf 'Ran: %s\n' "${ran[@]}"
+          for required in tests/InterlinedList.Core.Tests/ tests/InterlinedList.Api.Tests/ tests/InterlinedList.Realtime.Tests/ tests/InterlinedList.Data.Tests/ tests/InterlinedList.E2E/; do
+            if [ -d "$required" ] && [[ ! " ${ran[*]} " == *" $required "* ]]; then
+              echo "::error::$required exists but wasn't run"; exit 1
+            fi
+          done
+      - name: Build the fake server host
+        run: dotnet build tests/InterlinedList.FakeServer.Host -c Release
 
   windows:
-    name: Windows app (${{ matrix.platform }})
+    name: Windows app and MSI (${{ matrix.platform }})
     runs-on: windows-latest
     strategy:
       fail-fast: false
       matrix:
-        platform: [x64, ARM64]
+        include:
+          - platform: x64
+            arch: x64
+          - platform: ARM64
+            arch: arm64
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
       - uses: actions/setup-node@v4
+        if: hashFiles('src/InterlinedList.Editor/package.json') != ''
         with:
           node-version: 22
       - name: Build editor bundle
@@ -59,9 +75,107 @@ jobs:
       - name: Build app
         run: dotnet build src/InterlinedList.App/InterlinedList.App.csproj -c Release -p:Platform=${{ matrix.platform }}
       - name: Publish app
-        run: dotnet publish src/InterlinedList.App/InterlinedList.App.csproj -c Release -p:Platform=${{ matrix.platform }} -o artifacts/app-${{ matrix.platform }}
+        run: dotnet publish src/InterlinedList.App/InterlinedList.App.csproj -c Release -p:Platform=${{ matrix.platform }} -o artifacts/app-${{ matrix.arch }}
+      - name: Build MSI
+        shell: pwsh
+        run: |
+          dotnet build src/InterlinedList.Installer/InterlinedList.Installer.wixproj -c Release `
+            -p:Platform=${{ matrix.platform }} -p:AppPublishDir="$PWD/artifacts/app-${{ matrix.arch }}"
+          New-Item -ItemType Directory -Force artifacts/msi | Out-Null
+          Copy-Item src/InterlinedList.Installer/bin/${{ matrix.platform }}/Release/*.msi artifacts/msi/
+          Get-ChildItem artifacts/msi
+      - name: Build UI tests
+        if: matrix.arch == 'x64'
+        run: dotnet build tests/InterlinedList.UiTests -c Release
       - uses: actions/upload-artifact@v4
         with:
-          name: app-${{ matrix.platform }}
-          path: artifacts/app-${{ matrix.platform }}
+          name: app-${{ matrix.arch }}
+          path: artifacts/app-${{ matrix.arch }}
           retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: msi-${{ matrix.arch }}
+          path: artifacts/msi/*.msi
+          if-no-files-found: error
+          retention-days: 14
+
+  bundle:
+    name: Setup bundle
+    needs: windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: msi-*
+          path: artifacts/msi
+          merge-multiple: true
+      - name: Build bundle
+        shell: pwsh
+        run: |
+          $x64 = (Get-ChildItem artifacts/msi/*-x64.msi | Select-Object -First 1).FullName
+          $arm64 = (Get-ChildItem artifacts/msi/*-arm64.msi | Select-Object -First 1).FullName
+          dotnet build src/InterlinedList.Installer/Bundle/InterlinedList.Bundle.wixproj -c Release -p:MsiX64="$x64" -p:MsiArm64="$arm64"
+          New-Item -ItemType Directory -Force artifacts/bundle | Out-Null
+          Copy-Item src/InterlinedList.Installer/Bundle/bin/x86/Release/*.exe artifacts/bundle/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bundle
+          path: artifacts/bundle/*.exe
+          if-no-files-found: error
+          retention-days: 14
+
+  installer-smoke:
+    name: Install, UI smoke tests, uninstall (x64)
+    needs: windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: msi-x64
+          path: artifacts/msi
+      - name: Make sure the WebView2 Runtime is present
+        shell: pwsh
+        run: ./tools/ci/Install-WebView2.ps1
+      - name: Start the fake API
+        shell: pwsh
+        run: |
+          dotnet build tests/InterlinedList.FakeServer.Host -c Release
+          dotnet build tests/InterlinedList.UiTests -c Release
+          New-Item -ItemType Directory -Force artifacts/installer-logs | Out-Null
+          $log = "$PWD/artifacts/installer-logs/fake-server.log"
+          Start-Process dotnet -ArgumentList 'tests/InterlinedList.FakeServer.Host/bin/Release/net10.0/InterlinedList.FakeServer.Host.dll', '--port', '5199', '--no-stdin' `
+            -RedirectStandardOutput $log -RedirectStandardError "$log.err"
+          $deadline = (Get-Date).AddSeconds(60)
+          while (-not (Select-String -Path $log -Pattern 'Listening on' -Quiet -ErrorAction SilentlyContinue)) {
+            if ((Get-Date) -gt $deadline) { Get-Content $log, "$log.err" -ErrorAction SilentlyContinue; throw 'The fake API did not start' }
+            Start-Sleep -Milliseconds 500
+          }
+          Get-Content $log
+      - name: Per-machine install, launch, UI tests, uninstall
+        shell: pwsh
+        run: |
+          $msi = (Get-ChildItem artifacts/msi/*-x64.msi | Select-Object -First 1).FullName
+          ./tools/ci/Test-Installer.ps1 -Msi $msi -ApiBaseUrl http://127.0.0.1:5199/ -RunUiTests
+      - name: Per-user install and uninstall
+        shell: pwsh
+        run: |
+          $msi = (Get-ChildItem artifacts/msi/*-x64.msi | Select-Object -First 1).FullName
+          ./tools/ci/Test-Installer.ps1 -Msi $msi -ApiBaseUrl http://127.0.0.1:5199/ -PerUser
+      - name: Stop the fake API
+        if: always()
+        shell: pwsh
+        run: Get-CimInstance Win32_Process -Filter "Name = 'dotnet.exe'" | Where-Object CommandLine -like '*FakeServer.Host*' | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: installer-logs
+          path: artifacts/installer-logs
+          retention-days: 14
