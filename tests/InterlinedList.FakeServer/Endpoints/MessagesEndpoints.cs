@@ -25,6 +25,8 @@ public static class MessagesEndpoints
     {
         var state = host.State;
         var store = host.Store();
+        // Connected accounts have one home: the Settings integration store (GET /v1/integrations is served there).
+        store.IntegrationStore = state.Store<AccountSettings.SettingsStore>();
         state.ScheduledCount = u =>
         {
             lock (store.Gate) return store.Messages.Values.Count(m => m.AuthorId == u.Id && m.Status == "scheduled");
@@ -715,10 +717,7 @@ public static class MessagesEndpoints
 
     private static void MapCrossPosting(WebApplication app, FakeServerHost host, MessageStore store)
     {
-        // Integrations belong to Settings; this is the fallback the composer reads when no other
-        // fake maps the route (a lower priority avoids an ambiguous match).
-        app.MapGet("/v1/integrations", (HttpContext ctx) => FakeHttp.DataList(store.IntegrationsOf(ctx.User(host).Id)))
-            .WithOrder(1000);
+        // GET /v1/integrations is served by the Settings fakes, which own connected accounts.
 
         app.MapGet("/v1/messages/{id}/syndication", (HttpContext ctx, string id) =>
         {

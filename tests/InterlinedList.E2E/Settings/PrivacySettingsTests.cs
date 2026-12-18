@@ -1,5 +1,6 @@
 using InterlinedList.Api.Clients;
 using InterlinedList.E2E.Support;
+using InterlinedList.FakeServer.Endpoints;
 using InterlinedList.Presentation.AccountSettings;
 using InterlinedList.Presentation.Services;
 
@@ -49,7 +50,7 @@ public sealed class PrivacySettingsTests
         app.Dialogs.Answer(true);
         await vm.UnblockCommand.ExecuteAsync(grace);
         Assert.Empty(vm.Blocked);
-        Assert.Empty(app.StateOf(app.Server.Ada).Blocks);
+        lock (app.State.Gate) Assert.DoesNotContain((app.Server.Ada.Id, app.Server.Grace.Id), app.State.Social().Blocks);
     }
 
     [Fact]
@@ -64,11 +65,11 @@ public sealed class PrivacySettingsTests
 
         await vm.SetMuteDurationAsync(grace, "forever");
         Assert.Null(vm.Muted[0].MutedUntil);
-        Assert.Null(app.StateOf(app.Server.Ada).Mutes[app.Server.Grace.Id]);
+        lock (app.State.Gate) Assert.Null(app.State.Social().Mutes[(app.Server.Ada.Id, app.Server.Grace.Id)]);
 
         await vm.UnmuteCommand.ExecuteAsync(vm.Muted[0]);
         Assert.Empty(vm.Muted);
-        Assert.Empty(app.StateOf(app.Server.Ada).Mutes);
+        lock (app.State.Gate) Assert.DoesNotContain(app.State.Social().Mutes.Keys, k => k.Muter == app.Server.Ada.Id);
     }
 
     [Fact]
@@ -111,10 +112,14 @@ public sealed class PrivacySettingsTests
     public async Task Follow_requests_are_approved_or_rejected_and_update_the_badge()
     {
         await using var app = await SettingsTestSupport.StartSignedInAsync();
-        var state = app.StateOf(app.Server.Ada);
-        state.IncomingRequests.Add(app.Server.Grace.Id);
-        state.IncomingRequests.Add(app.Server.Mfa.Id);
-        state.OutgoingRequests.Add(app.Server.Grace.Id);
+        var social = app.State.Social();
+        var (ada, grace, mfa) = (app.Server.Ada.Id, app.Server.Grace.Id, app.Server.Mfa.Id);
+        lock (app.State.Gate)
+        {
+            social.FollowRequests.Add((grace, ada));
+            social.FollowRequests.Add((mfa, ada));
+            social.FollowRequests.Add((ada, grace));
+        }
         var badges = app.Get<Badges>();
 
         var vm = await app.SectionAsync<PrivacySectionViewModel>();
@@ -124,11 +129,11 @@ public sealed class PrivacySettingsTests
 
         await vm.ApproveRequestCommand.ExecuteAsync(vm.IncomingRequests.First(p => p.Handle == "grace"));
         Assert.Equal(1, badges.FollowRequests);
-        Assert.Contains(app.Server.Grace.Id, state.Followers);
+        Assert.True(social.IsFollowing(grace, ada));
 
         await vm.RejectRequestCommand.ExecuteAsync(vm.IncomingRequests.Single());
         Assert.Empty(vm.IncomingRequests);
         Assert.Equal(0, badges.FollowRequests);
-        Assert.DoesNotContain(app.Server.Mfa.Id, state.Followers);
+        Assert.False(social.IsFollowing(mfa, ada));
     }
 }

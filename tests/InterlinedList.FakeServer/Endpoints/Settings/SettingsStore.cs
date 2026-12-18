@@ -28,13 +28,37 @@ public sealed class SettingsStore
                 throw new FakeHttpException(401, "platform_session_required", "Sign in again to change account settings.");
     }
 
-    public UserSettingsState For(FakeUser user)
+    public UserSettingsState For(FakeUser user) => For(user.Id);
+
+    public UserSettingsState For(string userId)
     {
         lock (Gate)
         {
-            if (!_users.TryGetValue(user.Id, out var s)) _users[user.Id] = s = new UserSettingsState();
+            if (!_users.TryGetValue(userId, out var s)) _users[userId] = s = new UserSettingsState();
             return s;
         }
+    }
+
+    /// <summary>Adds a connected account (the one store for integrations; Messages' helper writes here too).</summary>
+    public void AddIntegration(string userId, Integration integration)
+    {
+        var s = For(userId);
+        lock (Gate)
+        {
+            s.Integrations.Add(integration);
+            if (integration.Platform == "linkedin")
+                s.LinkedInTargets.Add(new LinkedInTarget
+                {
+                    Id = FakeIds.New("lt_"), AccountId = integration.Id, Urn = "urn:li:person:1", Name = integration.Handle, Kind = "personal",
+                });
+        }
+    }
+
+    /// <summary>Connected accounts of a user (revoked ones left out).</summary>
+    public List<Integration> IntegrationsOf(string userId)
+    {
+        var s = For(userId);
+        lock (Gate) return s.Integrations.Where(i => i.Health != "revoked").ToList();
     }
 
     /// <summary>Adds a connected account for tests.</summary>
@@ -53,13 +77,7 @@ public sealed class SettingsStore
             Scopes = ["write"],
             CreatedAt = DateTimeOffset.UtcNow.ToString("O"),
         };
-        var s = For(user);
-        lock (Gate)
-        {
-            s.Integrations.Add(i);
-            if (platform == "linkedin")
-                s.LinkedInTargets.Add(new LinkedInTarget { Id = FakeIds.New("lt_"), AccountId = i.Id, Urn = "urn:li:person:1", Name = handle, Kind = "personal" });
-        }
+        AddIntegration(user.Id, i);
         return i;
     }
 }
@@ -75,13 +93,8 @@ public sealed class UserSettingsState
     public ErasureRequest? Deletion { get; set; }
     public Dictionary<string, (string ContentType, bool Uploaded)> AvatarUploads { get; } = new();
 
-    // Privacy
-    public List<string> Blocks { get; } = new();
-    public Dictionary<string, DateTimeOffset?> Mutes { get; } = new();
+    // Privacy (blocks, mutes and follow requests live in the Social store)
     public List<MutedWord> MutedWords { get; } = new();
-    public List<string> IncomingRequests { get; } = new();
-    public List<string> OutgoingRequests { get; } = new();
-    public List<string> Followers { get; } = new();
 
     // Notifications
     public Dictionary<string, AppSettingsNotificationMatrixValue>? Matrix { get; set; }
