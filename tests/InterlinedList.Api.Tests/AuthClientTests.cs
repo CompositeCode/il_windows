@@ -36,7 +36,7 @@ public sealed class AuthClientTests
         using var body = JsonDocument.Parse(request.Body!);
         Assert.Equal("ada@example.com", body.RootElement.GetProperty("email").GetString());
         Assert.Equal("secret", body.RootElement.GetProperty("password").GetString());
-        Assert.Equal("desktop", body.RootElement.GetProperty("client_kind").GetString());
+        Assert.Equal("windows", body.RootElement.GetProperty("client_kind").GetString());
         Assert.Equal("Test PC", body.RootElement.GetProperty("device_label").GetString());
     }
 
@@ -63,7 +63,7 @@ public sealed class AuthClientTests
         await auth.VerifyMfaAsync("mt_1", " 123456 ", "  ", Ct);
 
         Assert.Equal("u_ada", h.Sessions.Active!.AccountId);
-        Assert.Equal("""{"mfa_ticket":"mt_1","code":"123456","client_kind":"desktop"}""", h.Handler.Requests.Single().Body);
+        Assert.Equal("""{"mfa_ticket":"mt_1","code":"123456","client_kind":"windows"}""", h.Handler.Requests.Single().Body);
     }
 
     [Fact]
