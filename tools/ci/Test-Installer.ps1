@@ -153,7 +153,9 @@ if ($RunUiTests) {
 # ── Uninstall ──
 Step 'Uninstall'
 Get-Process InterlinedList -ErrorAction SilentlyContinue | Stop-Process -Force
-# "Start with Windows" as the app would set it; the uninstall must remove it.
+# "Start with Windows" as the app would set it; the uninstall must remove it. (The Run key can be
+# missing on a fresh profile, as it is on CI runners.)
+if (-not (Test-Path $runKey)) { New-Item -Path $runKey -Force | Out-Null }
 New-ItemProperty -Path $runKey -Name InterlinedList -Value "`"$exe`" --background" -PropertyType String -Force | Out-Null
 Invoke-Msiexec @('/x', "`"$Msi`"", 'REMOVEUSERDATA=1') (Join-Path $LogDir "uninstall-$scope.log")
 Assert-True (-not (Test-Path $exe)) "$exe was removed"
