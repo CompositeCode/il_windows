@@ -43,6 +43,7 @@ public sealed class RealtimeClient : IAsyncDisposable
     private RealtimeTicket? _ticket;
     private string? _httpHost;
     private int _subCounter;
+    private volatile bool _acknowledged;
     private TaskCompletionSource _reconnectSignal = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public RealtimeClient(
@@ -106,8 +107,9 @@ public sealed class RealtimeClient : IAsyncDisposable
     }
 
     /// <summary>
-    /// Ask to receive a list, doc or dm channel (<c>list/l_…</c>). Dispose the result when the
-    /// surface closes. <c>user</c>, <c>feed</c> and <c>msg/*</c> are always included.
+    /// Ask to receive a list, doc or dm channel (<c>list/l_…</c>), or a message on screen
+    /// (<c>msg/m_…</c>, granted by every ticket's <c>msg/*</c>). Dispose the result when the
+    /// surface closes. <c>user</c> and <c>feed</c> are always included.
     /// </summary>
     public IDisposable Track(string channel)
     {
@@ -185,11 +187,12 @@ public sealed class RealtimeClient : IAsyncDisposable
         var handshakeFailures = 0;
         while (!ct.IsCancellationRequested)
         {
-            var acknowledged = false;
+            // ConnectAndServeAsync only ends by throwing, so it records the ack in a field.
+            _acknowledged = false;
             try
             {
                 SetState(State == RealtimeState.Stopped ? RealtimeState.Connecting : RealtimeState.Reconnecting);
-                acknowledged = await ConnectAndServeAsync(ct).ConfigureAwait(false);
+                await ConnectAndServeAsync(ct).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -215,7 +218,7 @@ public sealed class RealtimeClient : IAsyncDisposable
             }
 
             if (ct.IsCancellationRequested) break;
-            if (acknowledged) { backoff = MinBackoff; handshakeFailures = 0; }
+            if (_acknowledged) { backoff = MinBackoff; handshakeFailures = 0; }
             else if (++handshakeFailures >= 6)
             {
                 // Stop hammering for tickets; a ForceReconnect (resume, network change) restarts.
@@ -243,7 +246,7 @@ public sealed class RealtimeClient : IAsyncDisposable
         if (signal.IsCompleted) _reconnectSignal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
-    private async Task<bool> ConnectAndServeAsync(CancellationToken ct)
+    private async Task ConnectAndServeAsync(CancellationToken ct)
     {
         var ticket = await GetTicketAsync(ct).ConfigureAwait(false);
         if (ticket.Endpoint is null || ticket.HttpEndpoint is null)
@@ -279,7 +282,8 @@ public sealed class RealtimeClient : IAsyncDisposable
                 var untilRefresh = ticketLifetime - RefreshLead - _time.GetElapsedTime(refreshAt);
                 var wait = TimeSpan.FromTicks(Math.Max(0, Math.Min(remaining.Ticks, acknowledged ? untilRefresh.Ticks : remaining.Ticks)));
                 var signal = _reconnectSignal.Task;
-                var resub = _resubscribeSignal.Task;
+                // Before the ack, a Track() waits: the ack subscribes to everything wanted anyway.
+                var resub = acknowledged ? _resubscribeSignal.Task : Task.Delay(Timeout.Infinite, loopCts.Token);
                 var timer = Task.Delay(wait, _time, loopCts.Token);
                 var done = await Task.WhenAny(receive, timer, signal, resub).ConfigureAwait(false);
 
@@ -329,6 +333,7 @@ public sealed class RealtimeClient : IAsyncDisposable
             {
                 case "connection_ack":
                     acknowledged = true;
+                    _acknowledged = true;
                     if (root.TryGetProperty("connectionTimeoutMs", out var ms) && ms.TryGetInt32(out var msv))
                         keepAlive = TimeSpan.FromMilliseconds(msv);
                     refreshAt = _time.GetTimestamp();
@@ -358,7 +363,7 @@ public sealed class RealtimeClient : IAsyncDisposable
     private async Task<RealtimeTicket> GetTicketAsync(CancellationToken ct)
     {
         List<string> wanted;
-        lock (_gate) wanted = _wanted.Keys.ToList();
+        lock (_gate) wanted = _wanted.Keys.Where(c => !IsMessageChannel(c)).ToList();
         RealtimeTicket ticket;
         try
         {
@@ -396,24 +401,28 @@ public sealed class RealtimeClient : IAsyncDisposable
     /// <summary>Subscribe to every channel the ticket grants that we want and haven't subscribed.</summary>
     private async Task SyncSubscriptionsAsync(IWebSocketTransport transport, bool refreshTicket, CancellationToken ct)
     {
+        List<string> wanted;
+        lock (_gate) wanted = _wanted.Keys.ToList();
         if (refreshTicket)
         {
-            List<string> wanted;
-            lock (_gate) wanted = _wanted.Keys.ToList();
             var granted = _ticket?.Channels ?? [];
-            if (wanted.Any(w => !granted.Contains(w)))
+            if (wanted.Any(w => !IsGranted(granted, w)))
                 await RefreshTicketAsync(ct).ConfigureAwait(false);
         }
         var ticket = _ticket!;
         var targets = new List<string>();
         foreach (var c in ticket.Channels)
         {
-            if (c.EndsWith("/*", StringComparison.Ordinal)) continue; // covered by the base channel's wildcard
+            // Wildcards aren't subscribed as such: `{ns}/{id}/*` is added next to its base channel
+            // below, and `msg/*` only permits subscribing to the messages on screen.
+            if (c.EndsWith("/*", StringComparison.Ordinal)) continue;
             var ns = c.Split('/')[0];
             // list/doc/dm: subscribe to `{ns}/{id}/*` too, to get presence, awareness and typing.
             targets.Add(c);
             if (ns is "list" or "doc" or "dm" && ticket.Channels.Contains(c + "/*")) targets.Add(c + "/*");
         }
+        // Tracked `msg/{id}` channels, which the ticket grants through `msg/*`.
+        targets.AddRange(wanted.Where(w => IsMessageChannel(w) && ticket.Channels.Contains("msg/*")));
 
         foreach (var channel in targets)
         {
@@ -429,6 +438,12 @@ public sealed class RealtimeClient : IAsyncDisposable
             }, ct).ConfigureAwait(false);
         }
     }
+
+    private static bool IsMessageChannel(string channel) =>
+        channel.StartsWith("msg/", StringComparison.Ordinal) && channel != "msg/*";
+
+    private static bool IsGranted(IReadOnlyCollection<string> granted, string channel) =>
+        granted.Contains(channel) || (IsMessageChannel(channel) && granted.Contains("msg/*"));
 
     private void Dispatch(JsonElement root)
     {

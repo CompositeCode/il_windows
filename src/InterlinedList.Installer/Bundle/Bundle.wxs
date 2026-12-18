@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  InterlinedList-Setup-{version}.exe: WebView2 Runtime (only when missing) + the InterlinedList MSI
+  for this machine (x64 or ARM64). Installs per-machine.
+
+  Optional command-line variable:  DesktopShortcut=1
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:bal="http://wixtoolset.org/schemas/v4/wxs/bal"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+
+  <?define WebView2ClientKey = "Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" ?>
+  <!-- IMAGE_FILE_MACHINE_ARM64 -->
+  <?define Arm64Machine = 43620 ?>
+
+  <Bundle Name="InterlinedList"
+          Manufacturer="CompositeCode"
+          Version="$(var.ProductVersion)"
+          UpgradeCode="C1C9CD26-1FF9-4DBB-BA13-F161072EECFC"
+          IconSourceFile="$(var.AppIcon)"
+          AboutUrl="https://interlinedlist.com"
+          HelpUrl="https://interlinedlist.com/help"
+          UpdateUrl="https://github.com/CompositeCode/il_windows/releases"
+          Condition="VersionNT64">
+
+    <BootstrapperApplication>
+      <bal:WixStandardBootstrapperApplication Theme="hyperlinkLicense"
+                                              LicenseUrl="https://interlinedlist.com/terms"
+                                              ShowVersion="yes"
+                                              SuppressOptionsUI="yes" />
+    </BootstrapperApplication>
+
+    <!-- Empty unless passed on the command line; the MSI then remembers any earlier choice. -->
+    <Variable Name="DesktopShortcut" bal:Overridable="yes" />
+
+    <util:RegistrySearch Id="WebView2MachineSearch" Root="HKLM" Key="SOFTWARE\$(var.WebView2ClientKey)" Value="pv"
+                         Variable="WebView2MachineVersion" Bitness="always32" />
+    <util:RegistrySearch Id="WebView2UserSearch" Root="HKCU" Key="Software\$(var.WebView2ClientKey)" Value="pv"
+                         Variable="WebView2UserVersion" />
+
+    <Chain>
+      <ExePackage Id="WebView2Runtime"
+                  DisplayName="Microsoft Edge WebView2 Runtime"
+                  SourceFile="$(var.WebView2Bootstrapper)"
+                  Name="MicrosoftEdgeWebview2Setup.exe"
+                  PerMachine="yes"
+                  Permanent="yes"
+                  Vital="yes"
+                  InstallArguments="/silent /install"
+                  DetectCondition="(WebView2MachineVersion AND WebView2MachineVersion &lt;&gt; &quot;0.0.0.0&quot;) OR (WebView2UserVersion AND WebView2UserVersion &lt;&gt; &quot;0.0.0.0&quot;)" />
+
+<?ifdef MsiX64?>
+      <MsiPackage Id="InterlinedListX64" SourceFile="$(var.MsiX64)" ForcePerMachine="yes"
+                  InstallCondition="NativeMachine &lt;&gt; $(var.Arm64Machine)">
+        <MsiProperty Name="DESKTOPSHORTCUT" Value="[DesktopShortcut]" />
+      </MsiPackage>
+<?endif?>
+<?ifdef MsiArm64?>
+      <MsiPackage Id="InterlinedListArm64" SourceFile="$(var.MsiArm64)" ForcePerMachine="yes"
+                  InstallCondition="NativeMachine = $(var.Arm64Machine)">
+        <MsiProperty Name="DESKTOPSHORTCUT" Value="[DesktopShortcut]" />
+      </MsiPackage>
+<?endif?>
+    </Chain>
+  </Bundle>
+</Wix>

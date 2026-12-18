@@ -1,0 +1,189 @@
+name: release
+
+# Tag v1.2.3 (or v1.2.3-beta.1) → signed (when the signing secrets exist) MSIs for x64 and ARM64,
+# the setup bundle, SHA-256 checksums, and a GitHub Release (spec §15, §16.1).
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      product_version: ${{ steps.v.outputs.product_version }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+    steps:
+      - id: v
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          product="${version%%-*}"
+          if ! [[ "$product" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME isn't vMAJOR.MINOR.PATCH[-suffix]"; exit 1
+          fi
+          prerelease=false
+          [ "$version" != "$product" ] && prerelease=true
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "product_version=$product" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Unit and end-to-end tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          for p in tests/*/; do
+            if grep -q '<IsTestProject>true' "$p"/*.csproj 2>/dev/null && ! grep -q 'net10.0-windows' "$p"/*.csproj; then
+              echo "::group::$p"
+              dotnet test --project "$p" -c Release
+              echo "::endgroup::"
+            fi
+          done
+
+  msi:
+    name: MSI (${{ matrix.platform }})
+    needs: [version, tests]
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        include:
+          - platform: x64
+            arch: x64
+          - platform: ARM64
+            arch: arm64
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      PRODUCT_VERSION: ${{ needs.version.outputs.product_version }}
+      SIGNING_CERT_BASE64: ${{ secrets.SIGNING_CERT_BASE64 }}
+      SIGNING_CERT_PASSWORD: ${{ secrets.SIGNING_CERT_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v4
+        if: hashFiles('src/InterlinedList.Editor/package.json') != ''
+        with:
+          node-version: 22
+      - name: Build editor bundle
+        if: hashFiles('src/InterlinedList.Editor/package.json') != ''
+        working-directory: src/InterlinedList.Editor
+        run: |
+          npm ci
+          npm test --if-present
+          npm run build
+      - name: Publish app
+        run: >
+          dotnet publish src/InterlinedList.App/InterlinedList.App.csproj -c Release -p:Platform=${{ matrix.platform }}
+          -p:Version=${{ env.VERSION }} -p:FileVersion=${{ env.PRODUCT_VERSION }}.0
+          -o artifacts/app-${{ matrix.arch }}
+      - name: Sign the app
+        if: env.SIGNING_CERT_BASE64 != ''
+        shell: pwsh
+        run: ./tools/ci/Sign-Files.ps1 -Path artifacts/app-${{ matrix.arch }} -Include InterlinedList.exe, InterlinedList*.dll -OnlyUnsigned
+      - name: Build MSI
+        shell: pwsh
+        run: |
+          dotnet build src/InterlinedList.Installer/InterlinedList.Installer.wixproj -c Release `
+            -p:Platform=${{ matrix.platform }} -p:AppPublishDir="$PWD/artifacts/app-${{ matrix.arch }}" -p:ProductVersion=$env:PRODUCT_VERSION
+          New-Item -ItemType Directory -Force artifacts/release | Out-Null
+          # Published name keeps any pre-release suffix from the tag.
+          Copy-Item "src/InterlinedList.Installer/bin/${{ matrix.platform }}/Release/InterlinedList-$env:PRODUCT_VERSION-${{ matrix.arch }}.msi" `
+            "artifacts/release/InterlinedList-$env:VERSION-${{ matrix.arch }}.msi"
+      - name: Sign the MSI
+        if: env.SIGNING_CERT_BASE64 != ''
+        shell: pwsh
+        run: ./tools/ci/Sign-Files.ps1 -Path artifacts/release -Include *.msi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-msi-${{ matrix.arch }}
+          path: artifacts/release/*.msi
+          if-no-files-found: error
+
+  bundle:
+    needs: [version, msi]
+    runs-on: windows-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      PRODUCT_VERSION: ${{ needs.version.outputs.product_version }}
+      SIGNING_CERT_BASE64: ${{ secrets.SIGNING_CERT_BASE64 }}
+      SIGNING_CERT_PASSWORD: ${{ secrets.SIGNING_CERT_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-msi-*
+          path: artifacts/msi
+          merge-multiple: true
+      - name: Build bundle
+        shell: pwsh
+        run: |
+          dotnet build src/InterlinedList.Installer/Bundle/InterlinedList.Bundle.wixproj -c Release -p:ProductVersion=$env:PRODUCT_VERSION `
+            -p:MsiX64="$PWD/artifacts/msi/InterlinedList-$env:VERSION-x64.msi" `
+            -p:MsiArm64="$PWD/artifacts/msi/InterlinedList-$env:VERSION-arm64.msi"
+          New-Item -ItemType Directory -Force artifacts/release | Out-Null
+          Copy-Item "src/InterlinedList.Installer/Bundle/bin/x86/Release/InterlinedList-Setup-$env:PRODUCT_VERSION.exe" `
+            "artifacts/release/InterlinedList-Setup-$env:VERSION.exe"
+      - name: Sign the bundle (engine first, then the bundle)
+        if: env.SIGNING_CERT_BASE64 != ''
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 6.0.2
+          $bundle = "artifacts/release/InterlinedList-Setup-$env:VERSION.exe"
+          $engine = Join-Path $env:RUNNER_TEMP 'engine.exe'
+          wix burn detach $bundle -engine $engine
+          if ($LASTEXITCODE) { throw 'wix burn detach failed' }
+          ./tools/ci/Sign-Files.ps1 -Path $engine
+          wix burn reattach $bundle -engine $engine -o $bundle
+          if ($LASTEXITCODE) { throw 'wix burn reattach failed' }
+          ./tools/ci/Sign-Files.ps1 -Path $bundle
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-bundle
+          path: artifacts/release/*.exe
+          if-no-files-found: error
+
+  publish:
+    needs: [version, msi, bundle]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: release
+          merge-multiple: true
+      - name: Checksums
+        working-directory: release
+        run: |
+          sha256sum *.msi *.exe > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Create the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prerelease=()
+          [ "${{ needs.version.outputs.prerelease }}" = "true" ] && prerelease=(--prerelease)
+          gh release create "$GITHUB_REF_NAME" release/* \
+            --repo "$GITHUB_REPOSITORY" --title "InterlinedList ${{ needs.version.outputs.version }}" \
+            --generate-notes "${prerelease[@]}"

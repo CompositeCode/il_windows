@@ -1,0 +1,48 @@
+<Project Sdk="WixToolset.Sdk/6.0.2">
+  <!--
+    The InterlinedList MSI (spec §15). Harvests a self-contained publish of the app:
+
+      dotnet publish src/InterlinedList.App/InterlinedList.App.csproj -c Release -p:Platform=x64 -o artifacts/app-x64
+      dotnet build src/InterlinedList.Installer/InterlinedList.Installer.wixproj -c Release -p:Platform=x64 -p:AppPublishDir=artifacts/app-x64
+
+    Output: bin/{Platform}/{Configuration}/InterlinedList-{ProductVersion}-{arch}.msi. See README.md.
+  -->
+  <PropertyGroup>
+    <OutputType>Package</OutputType>
+    <Platform Condition="'$(Platform)' == '' or '$(Platform)' == 'AnyCPU'">x64</Platform>
+    <ArchName Condition="'$(Platform)' == 'ARM64' or '$(Platform)' == 'arm64'">arm64</ArchName>
+    <ArchName Condition="'$(ArchName)' == ''">x64</ArchName>
+    <InstallerPlatform>$(ArchName)</InstallerPlatform>
+    <!-- MSI ProductVersion: major.minor.build. Defaults to $(Version) from Directory.Build.props. -->
+    <ProductVersion Condition="'$(ProductVersion)' == ''">$(Version)</ProductVersion>
+    <OutputName>InterlinedList-$(ProductVersion)-$(ArchName)</OutputName>
+    <AppIcon>$(MSBuildThisFileDirectory)..\InterlinedList.App\Assets\AppIcon.ico</AppIcon>
+    <DefineConstants>$(DefineConstants);ProductVersion=$(ProductVersion);AppIcon=$(AppIcon)</DefineConstants>
+    <!--
+      Dual-purpose (per-machine or per-user) packages keep shortcut and registry key paths in
+      HKMU, which ICE38/ICE43/ICE57 flag; ICE64/ICE91 don't apply to per-machine-by-default installs.
+    -->
+    <SuppressIces>ICE38;ICE43;ICE57;ICE64;ICE91</SuppressIces>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="WixToolset.Util.wixext" />
+  </ItemGroup>
+
+  <!-- The Burn bundle is its own project (Bundle/InterlinedList.Bundle.wixproj). -->
+  <PropertyGroup>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Bundle/**</DefaultItemExcludes>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(AppPublishDir)' != ''">
+    <AppPublishFullPath>$([System.IO.Path]::GetFullPath('$(AppPublishDir)'))</AppPublishFullPath>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(AppPublishFullPath)' != ''">
+    <BindPath Include="$(AppPublishFullPath)" BindName="app" />
+  </ItemGroup>
+
+  <Target Name="RequireAppPublishDir" BeforeTargets="CoreCompile;Compile">
+    <Error Condition="'$(AppPublishDir)' == ''" Text="Pass -p:AppPublishDir=&lt;folder&gt; with a self-contained publish of InterlinedList.App for $(ArchName)." />
+    <Error Condition="'$(AppPublishDir)' != '' and !Exists('$(AppPublishDir)\InterlinedList.exe')" Text="$(AppPublishDir) doesn't contain InterlinedList.exe." />
+  </Target>
+</Project>
