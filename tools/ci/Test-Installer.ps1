@@ -66,9 +66,20 @@ function Invoke-Msiexec([string[]] $arguments, [string] $log) {
 }
 
 function Get-ArpEntry {
-    Get-ChildItem $uninstallRoot -ErrorAction SilentlyContinue |
-        ForEach-Object { Get-ItemProperty $_.PSPath } |
-        Where-Object { ($_.PSObject.Properties.Name -contains 'DisplayName') -and $_.DisplayName -eq 'InterlinedList' }
+    # Per-machine MSIs register under the Uninstall key; per-user MSIs register under
+    # Installer\UserData\<SID>\Products\<packed code>\InstallProperties, which Apps & Features reads.
+    $sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    $roots = @($uninstallRoot)
+    $userData = "Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Installer\UserData\$sid\Products"
+    if (Test-Path $userData) { $roots += Get-ChildItem $userData | ForEach-Object { Join-Path $_.PSPath 'InstallProperties' } | Where-Object { Test-Path $_ } }
+    foreach ($root in $roots) {
+        $items = if ($root -like '*InstallProperties') { Get-Item $root } else { Get-ChildItem $root -ErrorAction SilentlyContinue }
+        $match = $items | ForEach-Object { Get-ItemProperty $_.PSPath } |
+            Where-Object { ($_.PSObject.Properties.Name -contains 'DisplayName') -and $_.DisplayName -eq 'InterlinedList' } |
+            Select-Object -First 1
+        if ($match) { return $match }
+    }
+    return $null
 }
 
 function Get-ShortcutAppId([string] $path) {
