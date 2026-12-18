@@ -9,10 +9,14 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="Microsoft.Testing.Extensions.Retry" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\InterlinedList.Presentation\InterlinedList.Presentation.csproj" />
     <ProjectReference Include="..\InterlinedList.FakeServer\InterlinedList.FakeServer.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

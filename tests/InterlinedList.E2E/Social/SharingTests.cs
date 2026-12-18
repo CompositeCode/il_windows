@@ -208,17 +208,19 @@ public sealed class SharingTests
     [Fact]
     public async Task Watch_toggles_with_a_mode()
     {
-        var (app, vm) = await OpenDialogAsync();
+        // The Lists fake owns list watching; document folders use the generic sharing fake.
+        const string folderId = "f_01JSHARE0000000000000000001";
+        var (app, vm) = await OpenDialogAsync("doc-folders", folderId);
         await using var _ = app;
 
         vm.WatchMode = "immediate";
         await vm.ToggleWatchCommand.ExecuteAsync(null);
         Assert.True(vm.IsWatching);
-        Assert.Equal("immediate", app.State.Social().Shares[("lists", ListId)].Watchers[app.Server.Ada.Id]);
+        Assert.Equal("immediate", app.State.Social().Shares[("doc-folders", folderId)].Watchers[app.Server.Ada.Id]);
 
         await vm.ToggleWatchCommand.ExecuteAsync(null);
         Assert.False(vm.IsWatching);
-        Assert.Empty(app.State.Social().Shares[("lists", ListId)].Watchers);
+        Assert.Empty(app.State.Social().Shares[("doc-folders", folderId)].Watchers);
     }
 
     [Fact]

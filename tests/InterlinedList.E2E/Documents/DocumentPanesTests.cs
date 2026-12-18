@@ -71,10 +71,25 @@ public sealed class DocumentPanesTests
         var doc = app.Seed(app.Server.Ada, "Plan", "Version one");
         var (editor, bridge) = await app.OpenEditorAsync(doc.Id);
         var versions = editor.Versions;
+        // Opening the editor loads the pane in the background; finish that load first so it
+        // can't replace the list while the test reads it.
+        await versions.RefreshAsync();
+        // Realtime refreshes (doc.version_created) update the list on the socket thread in
+        // tests, so read stable snapshots of it.
+        List<VersionItemViewModel> Items()
+        {
+            while (true)
+            {
+                try { return versions.Versions.ToList(); }
+                catch (InvalidOperationException) { }
+            }
+        }
 
         versions.NewVersionName = "First draft";
         await versions.SaveCommand.ExecuteAsync(null);
-        var named = Assert.Single(versions.Versions);
+        // Automatic snapshots may also appear; the named version is the one we saved.
+        await TestApp.Eventually(() => Items().Any(v => v.Label == "First draft"), what: "the saved version");
+        var named = Items().Single(v => v.Label == "First draft");
         Assert.Equal("First draft", named.Label);
         Assert.True(named.IsNamed);
 
@@ -83,7 +98,7 @@ public sealed class DocumentPanesTests
 
         // A version created elsewhere refreshes the pane (doc.version_created).
         await app.Client().SaveVersionAsync(doc.Id, "Checkpoint");
-        await TestApp.Eventually(() => versions.Versions.Any(v => v.Label == "Checkpoint"), TimeSpan.FromSeconds(5), "doc.version_created");
+        await TestApp.Eventually(() => Items().Any(v => v.Label == "Checkpoint"), TimeSpan.FromSeconds(5), "doc.version_created");
 
         // View with a diff against the current content (asked from the editor).
         _ = Task.Run(async () =>
@@ -92,7 +107,7 @@ public sealed class DocumentPanesTests
             bridge.Raise(EditorMessage.Markdown("Version one and two\n"));
         });
         versions.ShowDiff = true;
-        await versions.ViewCommand.ExecuteAsync(versions.Versions.Single(v => v.Label == "First draft"));
+        await versions.ViewCommand.ExecuteAsync(Items().Single(v => v.Label == "First draft"));
         Assert.Equal("Version one", versions.ViewingMarkdown);
         await TestApp.Eventually(() => versions.Diff.Count > 0);
         Assert.Contains(versions.Diff, l => l.Kind == DiffKind.Removed && l.Text == "Version one");
@@ -100,11 +115,11 @@ public sealed class DocumentPanesTests
 
         app.Dialogs.Answer(true);
         var fetchesBefore = editor.StateFetches;
-        await versions.RestoreCommand.ExecuteAsync(versions.Versions.Single(v => v.Label == "First draft"));
+        await versions.RestoreCommand.ExecuteAsync(Items().Single(v => v.Label == "First draft"));
         Assert.Contains(app.Dialogs.Shown, s => s.Contains("“Before restore”"));
         Assert.Contains("Before restore", versions.StatusMessage);
         Assert.Equal("Version one", doc.Markdown);
-        Assert.Contains(versions.Versions, v => v.Label == "Before restore");
+        Assert.Contains(Items(), v => v.Label == "Before restore");
         // The editor picks up the restored content.
         await TestApp.Eventually(() => editor.StateFetches > fetchesBefore);
         await TestApp.Eventually(() => bridge.Text == "Version one", TimeSpan.FromSeconds(5), "restored text in the editor");

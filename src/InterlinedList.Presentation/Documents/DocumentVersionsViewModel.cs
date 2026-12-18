@@ -60,8 +60,17 @@ public sealed partial class DocumentVersionsViewModel(DocumentsClient documents,
     public Task RefreshAsync() => _documentId is null ? Task.CompletedTask : RunAsync(async () =>
     {
         var list = await documents.ListVersionsAsync(_documentId);
-        Versions.Clear();
-        foreach (var v in list.OrderByDescending(v => v.CreatedAt, StringComparer.Ordinal)) Versions.Add(new VersionItemViewModel(v));
+        // Update in place rather than clearing, so a refresh from a realtime event doesn't
+        // empty the list the person is looking at.
+        var ordered = list.OrderByDescending(v => v.CreatedAt, StringComparer.Ordinal).ToList();
+        for (var i = Versions.Count - 1; i >= 0; i--)
+            if (ordered.All(v => v.Id != Versions[i].Id)) Versions.RemoveAt(i);
+        for (var i = 0; i < ordered.Count; i++)
+        {
+            var existing = Versions.FirstOrDefault(v => v.Id == ordered[i].Id);
+            if (existing is null) Versions.Insert(Math.Min(i, Versions.Count), new VersionItemViewModel(ordered[i]));
+            else if (Versions.IndexOf(existing) != i) Versions.Move(Versions.IndexOf(existing), Math.Min(i, Versions.Count - 1));
+        }
     }, showBusy: false);
 
     [RelayCommand]

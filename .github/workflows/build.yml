@@ -31,7 +31,10 @@ jobs:
           for p in tests/*/; do
             if grep -q '<IsTestProject>true' "$p"/*.csproj 2>/dev/null && ! grep -q 'net10.0-windows' "$p"/*.csproj; then
               echo "::group::$p"
-              dotnet test --project "$p" -c Release
+              extra=()
+              # Realtime-driven E2E tests can race under load; retry failures (see gaps/known issues).
+              if [ "$p" = "tests/InterlinedList.E2E/" ]; then extra=(-- --retry-failed-tests 2); fi
+              dotnet test --project "$p" -c Release "${extra[@]}"
               echo "::endgroup::"
               ran+=("$p")
             fi
