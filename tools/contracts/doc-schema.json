@@ -1,0 +1,412 @@
+{
+    "schema_version": "2c49a993b4be5d6b",
+    "description": "The InterlinedList collaborative document model: a Tiptap/ProseMirror tree stored in a Yjs document. Native editors must build exactly this schema to co-edit; anything else is deleted or corrupted for everyone. Guide: https://interlinedlist.com/developers/documents.",
+    "yjs": {
+        "root": {
+            "type": "XmlFragment",
+            "name": "default"
+        },
+        "update_encoding": "v1",
+        "update_encoding_notes": "Every update the API accepts (`POST /v1/documents/{id}/updates`), returns (`GET /v1/documents/{id}/state`) and publishes (`doc.update`) uses the Yjs v1 update encoding (`Y.encodeStateAsUpdate`, `Y.applyUpdate`, `Y.mergeUpdates`). Do not send v2 updates.",
+        "mapping": {
+            "element": "Each node is a `Y.XmlElement` whose nodeName is the node name and whose attributes are the node attrs (null attrs are omitted).",
+            "text": "Inline text is a `Y.XmlText`. Marks are text formatting attributes keyed by mark name with the mark attrs as the value (`{\"bold\": {}}`, `{\"link\": {\"href\": \"\u2026\", \u2026}}`).",
+            "library": "y-prosemirror (via @tiptap/y-tiptap) prosemirrorJSONToYXmlFragment / yXmlFragmentToProsemirrorJSON. y-crdt ports (yrs, y-octo, ypy, yswift) interoperate at the update level."
+        },
+        "legacy_text": "Documents created before the fragment existed may hold their content in `ydoc.getText(\"markdown\")`; the API reads it only when the fragment is empty. Never write to it."
+    },
+    "top_node": "doc",
+    "nodes": [
+        {
+            "name": "paragraph",
+            "content": "inline*",
+            "groups": [
+                "block"
+            ],
+            "inline": false,
+            "leaf": false,
+            "attrs": {}
+        },
+        {
+            "name": "blockquote",
+            "content": "block+",
+            "groups": [
+                "block"
+            ],
+            "inline": false,
+            "leaf": false,
+            "attrs": {}
+        },
+        {
+            "name": "bulletList",
+            "content": "listItem+",
+            "groups": [
+                "block",
+                "list"
+            ],
+            "inline": false,
+            "leaf": false,
+            "attrs": {}
+        },
+        {
+            "name": "codeBlock",
+            "content": "text*",
+            "groups": [
+                "block"
+            ],
+            "inline": false,
+            "leaf": false,
+            "marks": "",
+            "attrs": {
+                "language": {
+                    "default": null,
+                    "required": false
+                }
+            }
+        },
+        {
+            "name": "doc",
+            "content": "block+",
+            "groups": [],
+            "inline": false,
+            "leaf": false,
+            "attrs": {}
+        },
+        {
+            "name": "hardBreak",
+            "content": "",
+            "groups": [
+                "inline"
+            ],
+            "inline": true,
+            "leaf": true,
+            "attrs": {}
+        },
+        {
+            "name": "heading",
+            "content": "inline*",
+            "groups": [
+                "block"
+            ],
+            "inline": false,
+            "leaf": false,
+            "attrs": {
+                "level": {
+                    "default": 1,
+                    "required": false
+                }
+            }
+        },
+        {
+            "name": "horizontalRule",
+            "content": "",
+            "groups": [
+                "block"
+            ],
+            "inline": false,
+            "leaf": true,
+            "attrs": {}
+        },
+        {
+            "name": "listItem",
+            "content": "paragraph block*",
+            "groups": [],
+            "inline": false,
+            "leaf": false,
+            "attrs": {}
+        },
+        {
+            "name": "orderedList",
+            "content": "listItem+",
+            "groups": [
+                "block",
+                "list"
+            ],
+            "inline": false,
+            "leaf": false,
+            "attrs": {
+                "start": {
+                    "default": 1,
+                    "required": false
+                },
+                "type": {
+                    "default": null,
+                    "required": false
+                }
+            }
+        },
+        {
+            "name": "text",
+            "content": "",
+            "groups": [
+                "inline"
+            ],
+            "inline": true,
+            "leaf": true,
+            "attrs": {}
+        },
+        {
+            "name": "image",
+            "content": "",
+            "groups": [
+                "inline"
+            ],
+            "inline": true,
+            "leaf": true,
+            "attrs": {
+                "src": {
+                    "default": null,
+                    "required": false
+                },
+                "alt": {
+                    "default": null,
+                    "required": false
+                },
+                "title": {
+                    "default": null,
+                    "required": false
+                },
+                "width": {
+                    "default": null,
+                    "required": false
+                },
+                "height": {
+                    "default": null,
+                    "required": false
+                }
+            }
+        },
+        {
+            "name": "taskList",
+            "content": "taskItem+",
+            "groups": [
+                "block",
+                "list"
+            ],
+            "inline": false,
+            "leaf": false,
+            "attrs": {}
+        },
+        {
+            "name": "taskItem",
+            "content": "paragraph block*",
+            "groups": [],
+            "inline": false,
+            "leaf": false,
+            "attrs": {
+                "checked": {
+                    "default": false,
+                    "required": false
+                }
+            }
+        },
+        {
+            "name": "table",
+            "content": "tableRow+",
+            "groups": [
+                "block"
+            ],
+            "inline": false,
+            "leaf": false,
+            "attrs": {}
+        },
+        {
+            "name": "tableCell",
+            "content": "block+",
+            "groups": [],
+            "inline": false,
+            "leaf": false,
+            "attrs": {
+                "colspan": {
+                    "default": 1,
+                    "required": false
+                },
+                "rowspan": {
+                    "default": 1,
+                    "required": false
+                },
+                "colwidth": {
+                    "default": null,
+                    "required": false
+                },
+                "align": {
+                    "default": null,
+                    "required": false
+                }
+            }
+        },
+        {
+            "name": "tableHeader",
+            "content": "block+",
+            "groups": [],
+            "inline": false,
+            "leaf": false,
+            "attrs": {
+                "colspan": {
+                    "default": 1,
+                    "required": false
+                },
+                "rowspan": {
+                    "default": 1,
+                    "required": false
+                },
+                "colwidth": {
+                    "default": null,
+                    "required": false
+                },
+                "align": {
+                    "default": null,
+                    "required": false
+                }
+            }
+        },
+        {
+            "name": "tableRow",
+            "content": "(tableCell | tableHeader)*",
+            "groups": [],
+            "inline": false,
+            "leaf": false,
+            "attrs": {}
+        },
+        {
+            "name": "ilEmbed",
+            "content": "",
+            "groups": [
+                "block"
+            ],
+            "inline": false,
+            "leaf": true,
+            "attrs": {
+                "url": {
+                    "default": null,
+                    "required": false
+                },
+                "label": {
+                    "default": null,
+                    "required": false
+                }
+            }
+        }
+    ],
+    "marks": [
+        {
+            "name": "link",
+            "inclusive": true,
+            "attrs": {
+                "href": {
+                    "default": null,
+                    "required": false
+                },
+                "target": {
+                    "default": "_blank",
+                    "required": false
+                },
+                "rel": {
+                    "default": "noopener noreferrer nofollow",
+                    "required": false
+                },
+                "class": {
+                    "default": null,
+                    "required": false
+                },
+                "title": {
+                    "default": null,
+                    "required": false
+                }
+            }
+        },
+        {
+            "name": "bold",
+            "attrs": {}
+        },
+        {
+            "name": "code",
+            "excludes": "_",
+            "attrs": {}
+        },
+        {
+            "name": "italic",
+            "attrs": {}
+        },
+        {
+            "name": "strike",
+            "attrs": {}
+        },
+        {
+            "name": "underline",
+            "attrs": {}
+        }
+    ],
+    "markdown": {
+        "notes": "Markdown is GFM. `PUT /v1/documents/{id}/content` and every Markdown read go through the same conversion; these attributes and structures do not survive it.",
+        "lossy": [
+            {
+                "node": "image",
+                "attrs": [
+                    "width",
+                    "height"
+                ],
+                "note": "Only src, alt and title are kept."
+            },
+            {
+                "mark": "link",
+                "attrs": [
+                    "target",
+                    "rel",
+                    "class"
+                ],
+                "note": "Only href and title are kept (target/rel/class come back as their defaults)."
+            },
+            {
+                "node": "orderedList",
+                "attrs": [
+                    "type"
+                ],
+                "note": "`start` is kept; the numbering type is not."
+            },
+            {
+                "node": "tableCell",
+                "attrs": [
+                    "colspan",
+                    "rowspan",
+                    "colwidth"
+                ],
+                "note": "Merged cells are split; widths are dropped. `align` is per column: every cell in a column takes the header's alignment."
+            },
+            {
+                "node": "tableHeader",
+                "attrs": [
+                    "colspan",
+                    "rowspan",
+                    "colwidth"
+                ],
+                "note": "A table always gets a header row: a table without one gains an empty header row."
+            },
+            {
+                "node": "tableCell",
+                "note": "A cell holding more than one paragraph (lists, several paragraphs, code) is flattened to one paragraph of literal text."
+            }
+        ],
+        "kept": [
+            "paragraph",
+            "heading (levels 1\u20136)",
+            "blockquote",
+            "bulletList",
+            "orderedList (start)",
+            "listItem",
+            "taskList/taskItem (checked, nested)",
+            "codeBlock (language)",
+            "horizontalRule",
+            "hardBreak",
+            "image (src, alt, title)",
+            "table (single-paragraph cells, column alignment)",
+            "bold",
+            "italic",
+            "strike",
+            "code",
+            "underline (as <u>\u2026</u>)",
+            "link (href, title)"
+        ],
+        "unparsed": "Markdown the schema can't represent (raw HTML blocks, footnotes, front matter) is kept as literal paragraph text."
+    }
+}

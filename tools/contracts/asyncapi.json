@@ -1,0 +1,2459 @@
+{
+    "asyncapi": "3.0.0",
+    "id": "urn:com:interlinedlist:realtime",
+    "info": {
+        "title": "InterlinedList Realtime",
+        "version": "1.0.0",
+        "description": "Live updates for InterlinedList over AWS AppSync Events. Guide: https://interlinedlist.com/developers/realtime.\n\n**Ticket.** `POST /v1/realtime/ticket {channels?: string[]}` (\u2264 50, e.g. `[\"list/l_01\u2026\", \"doc/d_01\u2026\", \"dm/cv_01\u2026\"]`) returns `{ticket, connect_ticket, endpoint, http_endpoint, channels, publish, expires_at, expires_in}`. Tickets live 60 s. `user/{usr}`, `feed/{usr}` and `msg/*` are always included; each requested list/doc/DM you can see is added with its `/*` sub-channels, anything else is silently left out. Personal access tokens (`ilp_\u2026`) are refused (400 `invalid_request`). Refresh the ticket 20 s before `expires_in` runs out while the socket is open; the socket stays connected, only later subscribe/publish messages use the new `ticket`.\n\n**Protocol** (AppSync Events WebSocket protocol, https://docs.aws.amazon.com/appsync/latest/eventapi/event-api-websocket-protocol.html):\n1. Open `wss://{host}/event/realtime` (host from the ticket's `endpoint`) with subprotocols `aws-appsync-event-ws` and `header-<base64url(JSON {\"host\": <http host>, \"Authorization\": <connect_ticket>})>` (no padding).\n2. Send `{\"type\":\"connection_init\"}`; wait for `{\"type\":\"connection_ack\",\"connectionTimeoutMs\":\u2026}`. `{\"type\":\"ka\"}` keep-alives follow; close and reconnect if none arrives within `connectionTimeoutMs`.\n3. Subscribe: `{\"type\":\"subscribe\",\"id\":<your id>,\"channel\":<wire channel>,\"authorization\":{\"host\":<http host>,\"Authorization\":<ticket>}}` \u2192 `subscribe_success` or `subscribe_error` (not covered by the ticket). Unsubscribe: `{\"type\":\"unsubscribe\",\"id\":\u2026}`.\n4. Events arrive as `{\"type\":\"data\",\"id\":<subscription id>,\"event\":<JSON string>}`; parse `event` to get `{type, id?, data?}`.\n5. Publish (client sub-channels only): `{\"type\":\"publish\",\"id\":<id>,\"channel\":<wire channel>,\"events\":[<JSON string>],\"authorization\":{\"host\":\u2026,\"Authorization\":<ticket>}}` \u2192 `publish_success` or `publish_error`.\n\n**Wire names.** AppSync channel segments allow only letters, digits and `-`, so replace every `_` in the channel with `-` on the wire (`list/l_01\u2026` \u2192 `/list/l-01\u2026`, `user/usr_1` \u2192 `/user/usr-1`). Ids never contain `-`, so the mapping is one to one. Payloads keep the real ids. Channel addresses below are logical.\n\n**Client publish.** Only to the sub-channels in the ticket's `publish`: `dm/{id}/typing`, `list/{id}/presence`, `doc/{id}/awareness` (namespaces dm, list, doc; sub-channels typing, presence, awareness). Never a bare channel, so a client can't forge a server event. At most 120 publishes per user per minute (all devices together); more are refused with `publish_error`. Subscribe to `{ns}/{id}/*` (or the sub-channel) to receive them.\n\n**Connections.** No per-user or per-device connection limit is enforced by InterlinedList; AppSync's own service quotas apply. One socket per app (multiplex subscriptions) is expected.\n\n**Events are hints.** No replay or history: re-fetch over REST with the ids and versions you receive, and catch up over REST after every (re)connect. Yjs `doc.update` payloads are self-contained and applied directly.",
+        "externalDocs": {
+            "description": "Realtime guide",
+            "url": "https://interlinedlist.com/developers/realtime"
+        }
+    },
+    "defaultContentType": "application/json",
+    "servers": {
+        "production": {
+            "host": "{host}",
+            "protocol": "wss",
+            "pathname": "/event/realtime",
+            "title": "AppSync Events realtime endpoint",
+            "description": "Always use the host in the ticket's `endpoint`; `rt.interlinedlist.com` is the documented name.",
+            "variables": {
+                "host": {
+                    "default": "rt.interlinedlist.com",
+                    "description": "Host from `endpoint` in `POST /v1/realtime/ticket`."
+                }
+            },
+            "security": [
+                {
+                    "$ref": "#/components/securitySchemes/ticket"
+                }
+            ]
+        }
+    },
+    "channels": {
+        "user": {
+            "address": "/user/{usr}",
+            "title": "Your user channel",
+            "description": "Always in your ticket. Notifications, counters, media, exports/imports, AI streaming and session revocation. Wire name: replace `_` with `-` in the ids.",
+            "parameters": {
+                "usr": {
+                    "description": "Your SubstratalApps user id (`usr_\u2026`)."
+                }
+            },
+            "messages": {
+                "notificationCreated": {
+                    "$ref": "#/components/messages/notificationCreated"
+                },
+                "notificationUnreadCount": {
+                    "$ref": "#/components/messages/notificationUnreadCount"
+                },
+                "dmUnreadCount": {
+                    "$ref": "#/components/messages/dmUnreadCount"
+                },
+                "sessionRevoked": {
+                    "$ref": "#/components/messages/sessionRevoked"
+                },
+                "accessLapsed": {
+                    "$ref": "#/components/messages/accessLapsed"
+                },
+                "capabilitiesChanged": {
+                    "$ref": "#/components/messages/capabilitiesChanged"
+                },
+                "orgsChanged": {
+                    "$ref": "#/components/messages/orgsChanged"
+                },
+                "devicesChanged": {
+                    "$ref": "#/components/messages/devicesChanged"
+                },
+                "mediaReady": {
+                    "$ref": "#/components/messages/mediaReady"
+                },
+                "mediaFailed": {
+                    "$ref": "#/components/messages/mediaFailed"
+                },
+                "syndicationUpdated": {
+                    "$ref": "#/components/messages/syndicationUpdated"
+                },
+                "exportReady": {
+                    "$ref": "#/components/messages/exportReady"
+                },
+                "importDone": {
+                    "$ref": "#/components/messages/importDone"
+                },
+                "linkPreviewReady": {
+                    "$ref": "#/components/messages/linkPreviewReady"
+                },
+                "aiDelta": {
+                    "$ref": "#/components/messages/aiDelta"
+                },
+                "aiDone": {
+                    "$ref": "#/components/messages/aiDone"
+                },
+                "aiError": {
+                    "$ref": "#/components/messages/aiError"
+                },
+                "aiApplied": {
+                    "$ref": "#/components/messages/aiApplied"
+                }
+            }
+        },
+        "feed": {
+            "address": "/feed/{usr}",
+            "title": "Your timeline hints",
+            "description": "Always in your ticket. Wire name: replace `_` with `-` in the ids.",
+            "parameters": {
+                "usr": {
+                    "description": "Your SubstratalApps user id (`usr_\u2026`)."
+                }
+            },
+            "messages": {
+                "timelineNew": {
+                    "$ref": "#/components/messages/timelineNew"
+                }
+            }
+        },
+        "msg": {
+            "address": "/msg/{messageId}",
+            "title": "A message",
+            "description": "Every ticket grants `msg/*`: subscribe to the messages on screen. Wire name: replace `_` with `-` in the ids.",
+            "parameters": {
+                "messageId": {
+                    "description": "Message id (`m_\u2026`)."
+                }
+            },
+            "messages": {
+                "replyCreated": {
+                    "$ref": "#/components/messages/replyCreated"
+                },
+                "countsUpdated": {
+                    "$ref": "#/components/messages/countsUpdated"
+                },
+                "messageExternalCounts": {
+                    "$ref": "#/components/messages/messageExternalCounts"
+                },
+                "messageLinkCard": {
+                    "$ref": "#/components/messages/messageLinkCard"
+                }
+            }
+        },
+        "dm": {
+            "address": "/dm/{conversationId}",
+            "title": "A DM conversation",
+            "description": "Granted when you request it and are a current participant. Wire name: replace `_` with `-` in the ids.",
+            "parameters": {
+                "conversationId": {
+                    "description": "Conversation id."
+                }
+            },
+            "messages": {
+                "dmMessageCreated": {
+                    "$ref": "#/components/messages/dmMessageCreated"
+                },
+                "dmMessageUpdated": {
+                    "$ref": "#/components/messages/dmMessageUpdated"
+                },
+                "dmMessageDeleted": {
+                    "$ref": "#/components/messages/dmMessageDeleted"
+                },
+                "dmReaction": {
+                    "$ref": "#/components/messages/dmReaction"
+                },
+                "dmRead": {
+                    "$ref": "#/components/messages/dmRead"
+                }
+            }
+        },
+        "dmTyping": {
+            "address": "/dm/{conversationId}/typing",
+            "title": "DM typing",
+            "description": "Client publish. Granted with `dm/{id}` (as `dm/{id}/*`). Wire name: replace `_` with `-` in the ids.",
+            "parameters": {
+                "conversationId": {
+                    "description": "Conversation id."
+                }
+            },
+            "messages": {
+                "dmTyping": {
+                    "$ref": "#/components/messages/dmTyping"
+                }
+            }
+        },
+        "list": {
+            "address": "/list/{listId}",
+            "title": "A list",
+            "description": "Granted when you request it and can view the list. Wire name: replace `_` with `-` in the ids.",
+            "parameters": {
+                "listId": {
+                    "description": "List id (`l_\u2026`)."
+                }
+            },
+            "messages": {
+                "rowCreated": {
+                    "$ref": "#/components/messages/rowCreated"
+                },
+                "rowUpdated": {
+                    "$ref": "#/components/messages/rowUpdated"
+                },
+                "rowDeleted": {
+                    "$ref": "#/components/messages/rowDeleted"
+                },
+                "rowMoved": {
+                    "$ref": "#/components/messages/rowMoved"
+                },
+                "schemaChanged": {
+                    "$ref": "#/components/messages/schemaChanged"
+                },
+                "viewChanged": {
+                    "$ref": "#/components/messages/viewChanged"
+                },
+                "listSynced": {
+                    "$ref": "#/components/messages/listSynced"
+                },
+                "listSyncFailed": {
+                    "$ref": "#/components/messages/listSyncFailed"
+                }
+            }
+        },
+        "listPresence": {
+            "address": "/list/{listId}/presence",
+            "title": "List presence",
+            "description": "Client publish. Granted with `list/{id}` (as `list/{id}/*`). Wire name: replace `_` with `-` in the ids.",
+            "parameters": {
+                "listId": {
+                    "description": "List id (`l_\u2026`)."
+                }
+            },
+            "messages": {
+                "presence": {
+                    "$ref": "#/components/messages/presence"
+                }
+            }
+        },
+        "doc": {
+            "address": "/doc/{docId}",
+            "title": "A document",
+            "description": "Granted when you request it and can view the document. Wire name: replace `_` with `-` in the ids.",
+            "parameters": {
+                "docId": {
+                    "description": "Document id (`d_\u2026`)."
+                }
+            },
+            "messages": {
+                "docUpdate": {
+                    "$ref": "#/components/messages/docUpdate"
+                },
+                "docVersionCreated": {
+                    "$ref": "#/components/messages/docVersionCreated"
+                }
+            }
+        },
+        "docAwareness": {
+            "address": "/doc/{docId}/awareness",
+            "title": "Document awareness",
+            "description": "Client publish. Granted with `doc/{id}` (as `doc/{id}/*`). Wire name: replace `_` with `-` in the ids.",
+            "parameters": {
+                "docId": {
+                    "description": "Document id (`d_\u2026`)."
+                }
+            },
+            "messages": {
+                "awareness": {
+                    "$ref": "#/components/messages/awareness"
+                }
+            }
+        }
+    },
+    "operations": {
+        "receiveUser": {
+            "action": "receive",
+            "channel": {
+                "$ref": "#/channels/user"
+            },
+            "summary": "Subscribe to /user/{usr}",
+            "messages": [
+                {
+                    "$ref": "#/channels/user/messages/notificationCreated"
+                },
+                {
+                    "$ref": "#/channels/user/messages/notificationUnreadCount"
+                },
+                {
+                    "$ref": "#/channels/user/messages/dmUnreadCount"
+                },
+                {
+                    "$ref": "#/channels/user/messages/sessionRevoked"
+                },
+                {
+                    "$ref": "#/channels/user/messages/accessLapsed"
+                },
+                {
+                    "$ref": "#/channels/user/messages/capabilitiesChanged"
+                },
+                {
+                    "$ref": "#/channels/user/messages/orgsChanged"
+                },
+                {
+                    "$ref": "#/channels/user/messages/devicesChanged"
+                },
+                {
+                    "$ref": "#/channels/user/messages/mediaReady"
+                },
+                {
+                    "$ref": "#/channels/user/messages/mediaFailed"
+                },
+                {
+                    "$ref": "#/channels/user/messages/syndicationUpdated"
+                },
+                {
+                    "$ref": "#/channels/user/messages/exportReady"
+                },
+                {
+                    "$ref": "#/channels/user/messages/importDone"
+                },
+                {
+                    "$ref": "#/channels/user/messages/linkPreviewReady"
+                },
+                {
+                    "$ref": "#/channels/user/messages/aiDelta"
+                },
+                {
+                    "$ref": "#/channels/user/messages/aiDone"
+                },
+                {
+                    "$ref": "#/channels/user/messages/aiError"
+                },
+                {
+                    "$ref": "#/channels/user/messages/aiApplied"
+                }
+            ]
+        },
+        "receiveFeed": {
+            "action": "receive",
+            "channel": {
+                "$ref": "#/channels/feed"
+            },
+            "summary": "Subscribe to /feed/{usr}",
+            "messages": [
+                {
+                    "$ref": "#/channels/feed/messages/timelineNew"
+                }
+            ]
+        },
+        "receiveMsg": {
+            "action": "receive",
+            "channel": {
+                "$ref": "#/channels/msg"
+            },
+            "summary": "Subscribe to /msg/{messageId}",
+            "messages": [
+                {
+                    "$ref": "#/channels/msg/messages/replyCreated"
+                },
+                {
+                    "$ref": "#/channels/msg/messages/countsUpdated"
+                },
+                {
+                    "$ref": "#/channels/msg/messages/messageExternalCounts"
+                },
+                {
+                    "$ref": "#/channels/msg/messages/messageLinkCard"
+                }
+            ]
+        },
+        "receiveDm": {
+            "action": "receive",
+            "channel": {
+                "$ref": "#/channels/dm"
+            },
+            "summary": "Subscribe to /dm/{conversationId}",
+            "messages": [
+                {
+                    "$ref": "#/channels/dm/messages/dmMessageCreated"
+                },
+                {
+                    "$ref": "#/channels/dm/messages/dmMessageUpdated"
+                },
+                {
+                    "$ref": "#/channels/dm/messages/dmMessageDeleted"
+                },
+                {
+                    "$ref": "#/channels/dm/messages/dmReaction"
+                },
+                {
+                    "$ref": "#/channels/dm/messages/dmRead"
+                }
+            ]
+        },
+        "receiveDmTyping": {
+            "action": "receive",
+            "channel": {
+                "$ref": "#/channels/dmTyping"
+            },
+            "summary": "Subscribe to /dm/{conversationId}/typing",
+            "messages": [
+                {
+                    "$ref": "#/channels/dmTyping/messages/dmTyping"
+                }
+            ]
+        },
+        "sendDmTyping": {
+            "action": "send",
+            "channel": {
+                "$ref": "#/channels/dmTyping"
+            },
+            "summary": "Publish to /dm/{conversationId}/typing (\u2264 120 publishes per user per minute)",
+            "messages": [
+                {
+                    "$ref": "#/channels/dmTyping/messages/dmTyping"
+                }
+            ]
+        },
+        "receiveList": {
+            "action": "receive",
+            "channel": {
+                "$ref": "#/channels/list"
+            },
+            "summary": "Subscribe to /list/{listId}",
+            "messages": [
+                {
+                    "$ref": "#/channels/list/messages/rowCreated"
+                },
+                {
+                    "$ref": "#/channels/list/messages/rowUpdated"
+                },
+                {
+                    "$ref": "#/channels/list/messages/rowDeleted"
+                },
+                {
+                    "$ref": "#/channels/list/messages/rowMoved"
+                },
+                {
+                    "$ref": "#/channels/list/messages/schemaChanged"
+                },
+                {
+                    "$ref": "#/channels/list/messages/viewChanged"
+                },
+                {
+                    "$ref": "#/channels/list/messages/listSynced"
+                },
+                {
+                    "$ref": "#/channels/list/messages/listSyncFailed"
+                }
+            ]
+        },
+        "receiveListPresence": {
+            "action": "receive",
+            "channel": {
+                "$ref": "#/channels/listPresence"
+            },
+            "summary": "Subscribe to /list/{listId}/presence",
+            "messages": [
+                {
+                    "$ref": "#/channels/listPresence/messages/presence"
+                }
+            ]
+        },
+        "sendListPresence": {
+            "action": "send",
+            "channel": {
+                "$ref": "#/channels/listPresence"
+            },
+            "summary": "Publish to /list/{listId}/presence (\u2264 120 publishes per user per minute)",
+            "messages": [
+                {
+                    "$ref": "#/channels/listPresence/messages/presence"
+                }
+            ]
+        },
+        "receiveDoc": {
+            "action": "receive",
+            "channel": {
+                "$ref": "#/channels/doc"
+            },
+            "summary": "Subscribe to /doc/{docId}",
+            "messages": [
+                {
+                    "$ref": "#/channels/doc/messages/docUpdate"
+                },
+                {
+                    "$ref": "#/channels/doc/messages/docVersionCreated"
+                }
+            ]
+        },
+        "receiveDocAwareness": {
+            "action": "receive",
+            "channel": {
+                "$ref": "#/channels/docAwareness"
+            },
+            "summary": "Subscribe to /doc/{docId}/awareness",
+            "messages": [
+                {
+                    "$ref": "#/channels/docAwareness/messages/awareness"
+                }
+            ]
+        },
+        "sendDocAwareness": {
+            "action": "send",
+            "channel": {
+                "$ref": "#/channels/docAwareness"
+            },
+            "summary": "Publish to /doc/{docId}/awareness (\u2264 120 publishes per user per minute)",
+            "messages": [
+                {
+                    "$ref": "#/channels/docAwareness/messages/awareness"
+                }
+            ]
+        }
+    },
+    "components": {
+        "messages": {
+            "notificationCreated": {
+                "name": "notification.created",
+                "title": "notification.created",
+                "summary": "A new in-app notification",
+                "description": "Partial: fetch the full item with `GET /v1/notifications`.",
+                "payload": {
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "const": "notification.created"
+                        },
+                        "data": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "string",
+                                    "description": "Notification id"
+                                },
+                                "event_id": {
+                                    "type": "string"
+                                },
+                                "category": {
+                                    "type": "string",
+                                    "description": "Notification category, e.g. `mention`, `reply`"
+                                },
+                                "title": {
+                                    "type": "string"
+                                },
+                                "route": {
+                                    "type": "string",
+                                    "description": "Web path to open"
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "event_id",
+                                "category",
+                                "title",
+                                "route"
+                            ],
+                            "additionalProperties": false
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "data"
+                    ],
+                    "additionalProperties": false
+                }
+            },
+            "notificationUnreadCount": {
+                "name": "notification.unread_count",
+                "title": "notification.unread_count",
+                "summary": "The unread notification count changed",
+                "description": "Re-fetch the count.",
+                "payload": {
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "const": "notification.unread_count"
+                        },
+                        "data": {
+                            "type": "object",
+                            "properties": {},
+                            "additionalProperties": false
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "data"
+                    ],
+                    "additionalProperties": false
+                }
+            },
+            "dmUnreadCount": {
+                "name": "dm.unread_count",
+                "title": "dm.unread_count",
+                "summary": "The unread DM count changed",
+                "description": "`conversation_id` is set when a new message arrived in that conversation; empty after a read.",
+                "payload": {
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "const": "dm.unread_count"
+                        },
+                        "data": {
+                            "type": "object",
+                            "properties": {
+                                "conversation_id": {
+                                    "type": "string"
+                                }
+                            },
+                            "additionalProperties": false
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "data"
+                    ],
+                    "additionalProperties": false
+                }
+            },
+            "sessionRevoked": {
+                "name": "session.revoked",
+                "title": "session.revoked",
+                "summary": "Realtime access for this user ended",
+                "description": "`scope: \"all\"`: every session ended; close the socket, drop every subscription, don't reconnect, leave the signed-in UI (`lapsed` \u2192 subscribe screen, `suspended`/`banned` \u2192 reload/standing banner, otherwise sign-in). `scope: \"devices\"`: only IL device tokens were revoked (`POST /auth/logout {all_sessions}`); a native app using a device token signs out, web sessions ignore it.",
+                "payload": {
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "const": "session.revoked"
+                        },
+                        "data": {
+                            "type": "object",
+                            "properties": {
+                                "reason": {
+                                    "type": "string",
+                                    "enum": [
+                                        "lapsed",
+                                        "suspended",
+                                        "banned",
+                                        "deleted",
+                                        "signed_out"
+                                    ]
+                                },
+                                "scope": {
+                                    "type": "string",
+                                    "enum": [
+                                        "all",
+                                        "devices"
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "reason",
+                                "scope"
+                            ],
+                            "additionalProperties": false
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "data"
+                    ],
+                    "additionalProperties": false
+                }
+            },
+            "accessLapsed": {
+                "name": "access.lapsed",
+                "title": "access.lapsed",
+                "summary": "The subscription lapsed",
+                "description": "No data. Re-fetch `GET /v1/me` (a `session.revoked` with reason `lapsed` is sent too).",
+                "payload": {
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "const": "access.lapsed"
+                        }
+                    },
+                    "required": [
+                        "type"
+                    ],
+                    "additionalProperties": false
+                }
+            },
+            "capabilitiesChanged": {
+                "name": "capabilities.changed",
+                "title": "capabilities.changed",
+                "summary": "Plan or permissions changed",
+                "description": "No data. Re-fetch `GET /v1/me/capabilities`.",
+                "payload": {
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "const": "capabilities.changed"
+                        }
+                    },
+                    "required": [
+                        "type"
+                    ],
+                    "additionalProperties": false
+                }
+            },
+            "orgsChanged": {
+                "name": "orgs.changed",
+                "title": "orgs.changed",
+                "summary": "One of my organization memberships changed",
+                "description": "Re-fetch `GET /v1/me/capabilities` (its `orgs`) and the organizations you show.",
+                "payload": {
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "const": "orgs.changed"
+                        },
+                        "id": {
+                            "type": "string",
+                            "description": "Organization ID (org_\u2026)"
+                        },
+                        "data": {
+                            "type": "object",
+                            "properties": {
+                                "org_id": {
+                                    "type": "string"
+                                },
+                                "change": {
+                                    "type": "string",
+                                    "enum": [
+                                        "added",
+                                        "removed",
+                                        "role_changed"
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "org_id",
+                                "change"
+                            ],
+                            "additionalProperties": false
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "id",
+                        "data"
+                    ],
+                    "additionalProperties": false
+                }
+            },
+            "devicesChanged": {
+                "name": "devices.changed",
+                "title": "devices.changed",
+                "summary": "The SubstratalApps device list changed",
+                "description": "No data. Re-fetch the device list.",
+                "payload": {
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "const": "devices.changed"
+                        }
+                    },
+                    "required": [
+                        "type"
+                    ],
+                    "additionalProperties": false
+                }
+            },
+            "mediaReady": {
+                "name": "media.ready",
+                "title": "media.ready",
+                "summary": "An upload finished processing",
+                "payload": {
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "const": "media.ready"
+                        },
+                        "id": {
+                            "type": "string",
+                            "description": "Media id"
+                        },
+                        "data": {
+                            "type": "object",
+                            "properties": {
+                                "status": {
+                                    "type": "string",
+                                    "const": "ready"
+                                },
+                                "width": {
+                                    "type": [
+                                        "number",
+                                        "null"
+                                    ]
+                                },
+                                "height": {
+                                    "type": [
+                                        "number",
+                                        "null"
+                                    ]
+                                },
+                                "blurhash": {
+                                    "description": "null for video",
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "duration_seconds": {
+                                    "description": "Video only",
+                                    "type": [
+                                        "number",
+                                        "null"
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "status",
+                                "width",
+                                "height",
+                                "blurhash"
+                            ],
+                            "additionalProperties": false
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "id",
+                        "data"
+                    ],
+                    "additionalProperties": false
+                }
+            },
+            "mediaFailed": {
+                "name": "media.failed",
+                "title": "media.failed",
+                "summary": "An upload could not be processed",
+                "payload": {
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "const": "media.failed"
+                        },
+                        "id": {
+                            "type": "string",
+                            "description": "Media id"
+                        },
+                        "data": {
+                            "type": "object",
+                            "properties": {
+                                "status": {
+                                    "type": "string",
+                                    "const": "failed"
+                                },
+                                "reason": {
+                                    "type": "string",
+                                    "description": "`decode_failed`, `empty`, `too_large`, `too_many_pixels`, `type_mismatch`, `unsupported_type` or `transcode_failed`"
+                                }
+                            },
+                            "required": [
+                                "status",
+                                "reason"
+                            ],
+                            "additionalProperties": false
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "id",
+                        "data"
+                    ],
+                    "additionalProperties": false
+                }
+            },
+            "syndicationUpdated": {
+                "name": "syndication.updated",
+                "title": "syndication.updated",
+                "summary": "A cross-post job changed state",
+                "payload": {
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "const": "syndication.updated"
+                        },
+                        "data": {
+                            "type": "object",
+                            "properties": {
+                                "message_id": {
+                                    "type": "string"
+                                },
+                                "job_id": {
+                                    "type": "string"
+                                },
+                                "account_id": {
+                                    "type": "string"
+                                },
+                                "platform": {
+                                    "type": "string",
+                                    "description": "e.g. `bluesky`, `mastodon`, `linkedin`"
+                                },
+                                "status": {
+                                    "type": "string",
+                                    "description": "`pending`, `posted`, `failed` or `skipped`"
+                                },
+                                "error_code": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "url": {
+                                    "description": "The copy on the other platform, once posted",
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "message_id",
+                                "job_id",
+                                "account_id",
+                                "platform",
+                                "status",
+                                "error_code",
+                                "url"
+                            ],
+                            "additionalProperties": false
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "data"
+                    ],
+                    "additionalProperties": false
+                }
+            },
+            "exportReady": {
+                "name": "export.ready",
+                "title": "export.ready",
+                "summary": "An export finished",
+                "payload": {
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "const": "export.ready"
+                        },
+                        "data": {
+                            "type": "object",
+                            "properties": {
+                                "export_id": {
+                                    "type": "string"
+                                },
+                                "url": {
+                                    "type": "string",
+                                    "description": "Signed download URL"
+                                },
+                                "expires_at": {
+                                    "type": "string",
+                                    "description": "ISO 8601 UTC timestamp"
+                                },
+                                "bytes": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                }
+                            },
+                            "required": [
+                                "export_id",
+                                "url",
+                                "expires_at",
+                                "bytes"
+                            ],
+                            "additionalProperties": false
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "data"
+                    ],
+                    "additionalProperties": false
+                }
+            },
+            "importDone": {
+                "name": "import.done",
+                "title": "import.done",
+                "summary": "An import finished",
+                "payload": {
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "const": "import.done"
+                        },
+                        "data": {
+                            "type": "object",
+                            "properties": {
+                                "import_id": {
+                                    "type": "string"
+                                },
+                                "status": {
+                                    "type": "string",
+                                    "enum": [
+                                        "done",
+                                        "failed"
+                                    ]
+                                },
+                                "stats": {
+                                    "type": "object",
+                                    "properties": {
+                                        "created": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                        },
+                                        "skipped": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                        },
+                                        "failed": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                        }
+                                    },
+                                    "required": [
+                                        "created",
+                                        "skipped",
+                                        "failed"
+                                    ],
+                                    "additionalProperties": false
+                                },
+                                "list_id": {
+                                    "description": "CSV imports: the list created",
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "import_id",
+                                "status",
+                                "stats"
+                            ],
+                            "additionalProperties": false
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "data"
+                    ],
+                    "additionalProperties": false
+                }
+            },
+            "linkPreviewReady": {
+                "name": "link_preview.ready",
+                "title": "link_preview.ready",
+                "summary": "A link preview you asked for is ready",
+                "payload": {
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "const": "link_preview.ready"
+                        },
+                        "data": {
+                            "type": "object",
+                            "properties": {
+                                "url": {
+                                    "type": "string"
+                                },
+                                "url_hash": {
+                                    "type": "string",
+                                    "description": "SHA-256 hex of the URL"
+                                },
+                                "message_id": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "card": {
+                                    "type": "object",
+                                    "properties": {
+                                        "url": {
+                                            "type": "string"
+                                        },
+                                        "final_url": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "title": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "description": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "site_name": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "image_url": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "preview_id": {
+                                            "type": "string"
+                                        },
+                                        "status": {
+                                            "type": "string",
+                                            "const": "ok"
+                                        }
+                                    },
+                                    "required": [
+                                        "url",
+                                        "final_url",
+                                        "title",
+                                        "description",
+                                        "site_name",
+                                        "image_url",
+                                        "preview_id",
+                                        "status"
+                                    ],
+                                    "additionalProperties": false
+                                }
+                            },
+                            "required": [
+                                "url",
+                                "url_hash",
+                                "message_id",
+                                "card"
+                            ],
+                            "additionalProperties": false
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "data"
+                    ],
+                    "additionalProperties": false
+                }
+            },
+            "aiDelta": {
+                "name": "ai.delta",
+                "title": "ai.delta",
+                "summary": "Streamed AI output (batched ~250 ms)",
+                "description": "Append `text` in `seq` order for `generation_id`. Deltas are a preview; `ai.done` carries the final output.",
+                "payload": {
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "const": "ai.delta"
+                        },
+                        "data": {
+                            "type": "object",
+                            "properties": {
+                                "generation_id": {
+                                    "type": "string"
+                                },
+                                "seq": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                },
+                                "text": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "generation_id",
+                                "seq",
+                                "text"
+                            ],
+                            "additionalProperties": false
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "data"
+                    ],
+                    "additionalProperties": false
+                }
+            },
+            "aiDone": {
+                "name": "ai.done",
+                "title": "ai.done",
+                "summary": "An AI generation finished",
+                "payload": {
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "const": "ai.done"
+                        },
+                        "data": {
+                            "type": "object",
+                            "properties": {
+                                "generation_id": {
+                                    "type": "string"
+                                },
+                                "feature": {
+                                    "type": "string"
+                                },
+                                "output": {
+                                    "description": "Feature-specific output; `{raw, parse_error: true}` when it could not be parsed"
+                                },
+                                "model": {
+                                    "type": "string"
+                                },
+                                "prompt_version": {
+                                    "type": [
+                                        "string",
+                                        "number"
+                                    ]
+                                },
+                                "stop_reason": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "generation_id",
+                                "feature",
+                                "output",
+                                "model",
+                                "prompt_version",
+                                "stop_reason"
+                            ],
+                            "additionalProperties": false
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "data"
+                    ],
+                    "additionalProperties": false
+                }
+            },
+            "aiError": {
+                "name": "ai.error",
+                "title": "ai.error",
+                "summary": "An AI generation or apply failed",
+                "payload": {
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "const": "ai.error"
+                        },
+                        "data": {
+                            "type": "object",
+                            "properties": {
+                                "generation_id": {
+                                    "type": "string"
+                                },
+                                "code": {
+                                    "type": "string",
+                                    "enum": [
+                                        "validation_failed",
+                                        "limit_reached",
+                                        "ai_unavailable",
+                                        "ai_failed",
+                                        "not_found",
+                                        "unsupported",
+                                        "gone"
+                                    ]
+                                },
+                                "message": {
+                                    "type": "string"
+                                },
+                                "details": {
+                                    "type": "object",
+                                    "propertyNames": {
+                                        "type": "string"
+                                    },
+                                    "additionalProperties": {}
+                                }
+                            },
+                            "required": [
+                                "generation_id",
+                                "code"
+                            ],
+                            "additionalProperties": false
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "data"
+                    ],
+                    "additionalProperties": false
+                }
+            },
+            "aiApplied": {
+                "name": "ai.applied",
+                "title": "ai.applied",
+                "summary": "An AI preview was applied",
+                "description": "Carries the ids of what was created; which ones depends on the feature.",
+                "payload": {
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "const": "ai.applied"
+                        },
+                        "data": {
+                            "type": "object",
+                            "properties": {
+                                "generation_id": {
+                                    "type": "string"
+                                },
+                                "document_id": {
+                                    "type": "string"
+                                },
+                                "folder_id": {
+                                    "type": "string"
+                                },
+                                "document_ids": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "string"
+                                    }
+                                },
+                                "scheduled_message_ids": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "string"
+                                    }
+                                },
+                                "draft_message_ids": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "string"
+                                    }
+                                },
+                                "template_id": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "generation_id"
+                            ],
+                            "additionalProperties": false
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "data"
+                    ],
+                    "additionalProperties": false
+                }
+            },
+            "timelineNew": {
+                "name": "timeline.new",
+                "title": "timeline.new",
+                "summary": "A new message for the following timeline",
+                "description": "One per new message. Count the hints yourself (the \"N new posts\" pill) or call `GET /v1/timeline/updates?since=`. A hint for an `org` message carries `org_id` and goes only to that organization's members (none when it has more than 5,000; they see the post on refresh).",
+                "payload": {
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "const": "timeline.new"
+                        },
+                        "data": {
+                            "type": "object",
+                            "properties": {
+                                "message_id": {
+                                    "type": "string"
+                                },
+                                "author_id": {
+                                    "type": "string",
+                                    "description": "InterlinedList user id (u_\u2026)"
+                                },
+                                "org_id": {
+                                    "description": "Set when the message is an `org` message: its organization (org_\u2026)",
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "message_id",
+                                "author_id"
+                            ],
+                            "additionalProperties": false
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "data"
+                    ],
+                    "additionalProperties": false
+                }
+            },
+            "replyCreated": {
+                "name": "reply.created",
+                "title": "reply.created",
+                "summary": "A reply to this message was published",
+                "payload": {
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "const": "reply.created"
+                        },
+                        "id": {
+                            "type": "string",
+                            "description": "The reply id"
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "id"
+                    ],
+                    "additionalProperties": false
+                }
+            },
+            "countsUpdated": {
+                "name": "counts.updated",
+                "title": "counts.updated",
+                "summary": "Dig/push counts changed",
+                "description": "`data.digs` is sent on dig and undig; re-fetch the message for push counts.",
+                "payload": {
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "const": "counts.updated"
+                        },
+                        "id": {
+                            "type": "string",
+                            "description": "Message id"
+                        },
+                        "data": {
+                            "type": "object",
+                            "properties": {
+                                "digs": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                }
+                            },
+                            "required": [
+                                "digs"
+                            ],
+                            "additionalProperties": false
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "id"
+                    ],
+                    "additionalProperties": false
+                }
+            },
+            "messageExternalCounts": {
+                "name": "message.external_counts",
+                "title": "message.external_counts",
+                "summary": "Engagement on the cross-posted copies was refreshed",
+                "payload": {
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "const": "message.external_counts"
+                        },
+                        "data": {
+                            "type": "object",
+                            "properties": {
+                                "message_id": {
+                                    "type": "string"
+                                },
+                                "replies": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                },
+                                "reposts": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                },
+                                "likes": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                },
+                                "quotes": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                },
+                                "by_account": {
+                                    "type": "object",
+                                    "propertyNames": {
+                                        "type": "string"
+                                    },
+                                    "additionalProperties": {
+                                        "type": "object",
+                                        "properties": {
+                                            "replies": {
+                                                "type": "integer",
+                                                "minimum": -9007199254740991,
+                                                "maximum": 9007199254740991
+                                            },
+                                            "reposts": {
+                                                "type": "integer",
+                                                "minimum": -9007199254740991,
+                                                "maximum": 9007199254740991
+                                            },
+                                            "likes": {
+                                                "type": "integer",
+                                                "minimum": -9007199254740991,
+                                                "maximum": 9007199254740991
+                                            },
+                                            "quotes": {
+                                                "type": "integer",
+                                                "minimum": -9007199254740991,
+                                                "maximum": 9007199254740991
+                                            }
+                                        },
+                                        "required": [
+                                            "replies",
+                                            "reposts",
+                                            "likes"
+                                        ],
+                                        "additionalProperties": false
+                                    },
+                                    "description": "Per connected account id"
+                                },
+                                "refreshed_at": {
+                                    "type": "string",
+                                    "description": "ISO 8601 UTC timestamp"
+                                }
+                            },
+                            "required": [
+                                "message_id",
+                                "replies",
+                                "reposts",
+                                "likes",
+                                "quotes",
+                                "by_account",
+                                "refreshed_at"
+                            ],
+                            "additionalProperties": false
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "data"
+                    ],
+                    "additionalProperties": false
+                }
+            },
+            "messageLinkCard": {
+                "name": "message.link_card",
+                "title": "message.link_card",
+                "summary": "A link card was added to the message",
+                "payload": {
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "const": "message.link_card"
+                        },
+                        "data": {
+                            "type": "object",
+                            "properties": {
+                                "message_id": {
+                                    "type": "string"
+                                },
+                                "card": {
+                                    "type": "object",
+                                    "properties": {
+                                        "url": {
+                                            "type": "string"
+                                        },
+                                        "final_url": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "title": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "description": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "site_name": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "image_url": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "preview_id": {
+                                            "type": "string"
+                                        },
+                                        "status": {
+                                            "type": "string",
+                                            "const": "ok"
+                                        }
+                                    },
+                                    "required": [
+                                        "url",
+                                        "final_url",
+                                        "title",
+                                        "description",
+                                        "site_name",
+                                        "image_url",
+                                        "preview_id",
+                                        "status"
+                                    ],
+                                    "additionalProperties": false
+                                }
+                            },
+                            "required": [
+                                "message_id",
+                                "card"
+                            ],
+                            "additionalProperties": false
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "data"
+                    ],
+                    "additionalProperties": false
+                }
+            },
+            "dmMessageCreated": {
+                "name": "dm.message.created",
+                "title": "dm.message.created",
+                "summary": "A new DM",
+                "description": "Fetch it with `GET /v1/dm/conversations/{id}/messages?after=`.",
+                "payload": {
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "const": "dm.message.created"
+                        },
+                        "id": {
+                            "type": "string",
+                            "description": "DM message id"
+                        },
+                        "data": {
+                            "type": "object",
+                            "properties": {
+                                "conversation_id": {
+                                    "type": "string"
+                                },
+                                "sender_id": {
+                                    "type": "string",
+                                    "description": "InterlinedList user id (u_\u2026)"
+                                }
+                            },
+                            "required": [
+                                "conversation_id",
+                                "sender_id"
+                            ],
+                            "additionalProperties": false
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "id",
+                        "data"
+                    ],
+                    "additionalProperties": false
+                }
+            },
+            "dmMessageUpdated": {
+                "name": "dm.message.updated",
+                "title": "dm.message.updated",
+                "summary": "A DM was edited",
+                "payload": {
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "const": "dm.message.updated"
+                        },
+                        "id": {
+                            "type": "string",
+                            "description": "DM message id"
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "id"
+                    ],
+                    "additionalProperties": false
+                }
+            },
+            "dmMessageDeleted": {
+                "name": "dm.message.deleted",
+                "title": "dm.message.deleted",
+                "summary": "A DM was deleted",
+                "payload": {
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "const": "dm.message.deleted"
+                        },
+                        "id": {
+                            "type": "string",
+                            "description": "DM message id"
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "id"
+                    ],
+                    "additionalProperties": false
+                }
+            },
+            "dmReaction": {
+                "name": "dm.reaction",
+                "title": "dm.reaction",
+                "summary": "A reaction was added or removed",
+                "payload": {
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "const": "dm.reaction"
+                        },
+                        "id": {
+                            "type": "string",
+                            "description": "DM message id"
+                        },
+                        "data": {
+                            "type": "object",
+                            "properties": {
+                                "emoji": {
+                                    "type": "string"
+                                },
+                                "user_id": {
+                                    "type": "string",
+                                    "description": "InterlinedList user id (u_\u2026)"
+                                },
+                                "added": {
+                                    "type": "boolean",
+                                    "description": "false: removed"
+                                }
+                            },
+                            "required": [
+                                "emoji",
+                                "user_id",
+                                "added"
+                            ],
+                            "additionalProperties": false
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "id",
+                        "data"
+                    ],
+                    "additionalProperties": false
+                }
+            },
+            "dmRead": {
+                "name": "dm.read",
+                "title": "dm.read",
+                "summary": "A participant read up to a message (Seen receipts)",
+                "payload": {
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "const": "dm.read"
+                        },
+                        "data": {
+                            "type": "object",
+                            "properties": {
+                                "user_id": {
+                                    "type": "string",
+                                    "description": "InterlinedList user id (u_\u2026)"
+                                },
+                                "last_read_message_id": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "user_id",
+                                "last_read_message_id"
+                            ],
+                            "additionalProperties": false
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "data"
+                    ],
+                    "additionalProperties": false
+                }
+            },
+            "dmTyping": {
+                "name": "dm.typing",
+                "title": "dm.typing",
+                "summary": "A participant is typing (client publish)",
+                "description": "The web app sends at most one every 3 s while typing and shows the indicator for 6 s after the last one.",
+                "payload": {
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "const": "dm.typing"
+                        },
+                        "data": {
+                            "type": "object",
+                            "properties": {
+                                "user_id": {
+                                    "type": "string",
+                                    "description": "InterlinedList user id (u_\u2026)"
+                                },
+                                "usr": {
+                                    "type": "string",
+                                    "description": "SubstratalApps user id (usr_\u2026)"
+                                },
+                                "handle": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "user_id",
+                                "usr",
+                                "handle"
+                            ],
+                            "additionalProperties": false
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "data"
+                    ],
+                    "additionalProperties": false
+                },
+                "x-client-publish": true
+            },
+            "rowCreated": {
+                "name": "row.created",
+                "title": "row.created",
+                "summary": "A row was created",
+                "description": "Re-fetch the row(s) with `GET /v1/lists/{id}/rows/{rowId}` (or the row page) when `version` is newer than yours. Bulk writes (`rows:batch`, `rows:batch-delete`, materialize into a new or existing list, and its undo) send one event with `{row_ids, count}` instead of one per row.",
+                "payload": {
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "const": "row.created"
+                        },
+                        "data": {
+                            "anyOf": [
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "row_id": {
+                                            "type": "string"
+                                        },
+                                        "version": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                        },
+                                        "changed_keys": {
+                                            "description": "Field keys that changed (row.updated)",
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "row_id",
+                                        "version"
+                                    ],
+                                    "additionalProperties": false
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "row_ids": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            }
+                                        },
+                                        "count": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                        }
+                                    },
+                                    "required": [
+                                        "row_ids",
+                                        "count"
+                                    ],
+                                    "additionalProperties": false
+                                }
+                            ]
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "data"
+                    ],
+                    "additionalProperties": false
+                }
+            },
+            "rowUpdated": {
+                "name": "row.updated",
+                "title": "row.updated",
+                "summary": "A row was updated",
+                "description": "Re-fetch the row when `version` is newer than yours.",
+                "payload": {
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "const": "row.updated"
+                        },
+                        "data": {
+                            "type": "object",
+                            "properties": {
+                                "row_id": {
+                                    "type": "string"
+                                },
+                                "version": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                },
+                                "changed_keys": {
+                                    "description": "Field keys that changed (row.updated)",
+                                    "type": "array",
+                                    "items": {
+                                        "type": "string"
+                                    }
+                                }
+                            },
+                            "required": [
+                                "row_id",
+                                "version"
+                            ],
+                            "additionalProperties": false
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "data"
+                    ],
+                    "additionalProperties": false
+                }
+            },
+            "rowDeleted": {
+                "name": "row.deleted",
+                "title": "row.deleted",
+                "summary": "A row was deleted",
+                "description": "Re-fetch the row(s) with `GET /v1/lists/{id}/rows/{rowId}` (or the row page) when `version` is newer than yours. Bulk writes (`rows:batch`, `rows:batch-delete`, materialize into a new or existing list, and its undo) send one event with `{row_ids, count}` instead of one per row.",
+                "payload": {
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "const": "row.deleted"
+                        },
+                        "data": {
+                            "anyOf": [
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "row_id": {
+                                            "type": "string"
+                                        },
+                                        "version": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                        },
+                                        "changed_keys": {
+                                            "description": "Field keys that changed (row.updated)",
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "row_id",
+                                        "version"
+                                    ],
+                                    "additionalProperties": false
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "row_ids": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            }
+                                        },
+                                        "count": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                        }
+                                    },
+                                    "required": [
+                                        "row_ids",
+                                        "count"
+                                    ],
+                                    "additionalProperties": false
+                                }
+                            ]
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "data"
+                    ],
+                    "additionalProperties": false
+                }
+            },
+            "rowMoved": {
+                "name": "row.moved",
+                "title": "row.moved",
+                "summary": "A row was moved",
+                "description": "Re-fetch the row when `version` is newer than yours.",
+                "payload": {
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "const": "row.moved"
+                        },
+                        "data": {
+                            "type": "object",
+                            "properties": {
+                                "row_id": {
+                                    "type": "string"
+                                },
+                                "version": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                },
+                                "changed_keys": {
+                                    "description": "Field keys that changed (row.updated)",
+                                    "type": "array",
+                                    "items": {
+                                        "type": "string"
+                                    }
+                                }
+                            },
+                            "required": [
+                                "row_id",
+                                "version"
+                            ],
+                            "additionalProperties": false
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "data"
+                    ],
+                    "additionalProperties": false
+                }
+            },
+            "schemaChanged": {
+                "name": "schema.changed",
+                "title": "schema.changed",
+                "summary": "Fields changed",
+                "description": "Re-fetch the list schema. From a field edit `data` has `schema_version`; from a GitHub sync it has `list_id`.",
+                "payload": {
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "const": "schema.changed"
+                        },
+                        "data": {
+                            "type": "object",
+                            "properties": {
+                                "schema_version": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                },
+                                "list_id": {
+                                    "type": "string"
+                                }
+                            },
+                            "additionalProperties": false
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "data"
+                    ],
+                    "additionalProperties": false
+                }
+            },
+            "viewChanged": {
+                "name": "view.changed",
+                "title": "view.changed",
+                "summary": "A shared view changed",
+                "payload": {
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "const": "view.changed"
+                        },
+                        "data": {
+                            "type": "object",
+                            "properties": {
+                                "view_id": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "view_id"
+                            ],
+                            "additionalProperties": false
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "data"
+                    ],
+                    "additionalProperties": false
+                }
+            },
+            "listSynced": {
+                "name": "list.synced",
+                "title": "list.synced",
+                "summary": "A GitHub-backed list finished syncing",
+                "payload": {
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "const": "list.synced"
+                        },
+                        "data": {
+                            "type": "object",
+                            "properties": {
+                                "list_id": {
+                                    "type": "string"
+                                },
+                                "rows": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                },
+                                "created": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                },
+                                "updated": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                },
+                                "deleted": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                }
+                            },
+                            "required": [
+                                "list_id",
+                                "rows",
+                                "created",
+                                "updated",
+                                "deleted"
+                            ],
+                            "additionalProperties": false
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "data"
+                    ],
+                    "additionalProperties": false
+                }
+            },
+            "listSyncFailed": {
+                "name": "list.sync_failed",
+                "title": "list.sync_failed",
+                "summary": "A GitHub-backed list sync failed",
+                "payload": {
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "const": "list.sync_failed"
+                        },
+                        "data": {
+                            "type": "object",
+                            "properties": {
+                                "list_id": {
+                                    "type": "string"
+                                },
+                                "reason": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "list_id",
+                                "reason"
+                            ],
+                            "additionalProperties": false
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "data"
+                    ],
+                    "additionalProperties": false
+                }
+            },
+            "presence": {
+                "name": "presence",
+                "title": "presence",
+                "summary": "Who is viewing the list and which cell they are on (client publish)",
+                "description": "Fields are at the top level (no `data`). The web app sends a heartbeat every 20 s and on focus changes (throttled to one per 2 s), `left: true` when leaving, and drops a peer after 45 s without one. On seeing a new peer, announce yourself.",
+                "payload": {
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "const": "presence"
+                        },
+                        "usr": {
+                            "type": "string",
+                            "description": "The sender's InterlinedList user id (u_\u2026), despite the name"
+                        },
+                        "name": {
+                            "type": "string"
+                        },
+                        "avatar": {
+                            "type": [
+                                "string",
+                                "null"
+                            ]
+                        },
+                        "row_id": {
+                            "type": [
+                                "string",
+                                "null"
+                            ]
+                        },
+                        "field": {
+                            "description": "Field key of the focused cell",
+                            "type": [
+                                "string",
+                                "null"
+                            ]
+                        },
+                        "left": {
+                            "type": "boolean",
+                            "const": true
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "usr"
+                    ],
+                    "additionalProperties": false
+                },
+                "x-client-publish": true
+            },
+            "docUpdate": {
+                "name": "doc.update",
+                "title": "doc.update",
+                "summary": "A Yjs update was appended (server publish)",
+                "description": "Apply `update` (base64, Yjs update encoding v1) with `Y.applyUpdate`; your own echoes are harmless. If `prev_watermark` is greater than the last watermark you applied, you missed an update: re-fetch `GET /v1/documents/{id}/state`. Watermarks are integers sent as strings, shared across documents, so a jump in `watermark` alone is not a gap. The event is published while the update is being stored, so it can arrive before the author's `POST` returns and, rarely, for an update whose write then failed; keep your edits and re-send what the server lacks after a `/state` re-fetch (applying a Yjs update twice is harmless).",
+                "payload": {
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "const": "doc.update"
+                        },
+                        "data": {
+                            "type": "object",
+                            "properties": {
+                                "update": {
+                                    "type": "string",
+                                    "description": "Base64 Yjs update (v1 encoding)"
+                                },
+                                "watermark": {
+                                    "type": "string",
+                                    "description": "Integer as a string: this update's sequence id"
+                                },
+                                "prev_watermark": {
+                                    "type": "string",
+                                    "description": "The document's watermark before this update (`0` when none)"
+                                },
+                                "actor": {
+                                    "anyOf": [
+                                        {
+                                            "type": "string",
+                                            "description": "InterlinedList user id (u_\u2026)"
+                                        },
+                                        {
+                                            "type": "null"
+                                        }
+                                    ],
+                                    "description": "null for server-side rewrites"
+                                }
+                            },
+                            "required": [
+                                "update",
+                                "watermark",
+                                "prev_watermark",
+                                "actor"
+                            ],
+                            "additionalProperties": false
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "data"
+                    ],
+                    "additionalProperties": false
+                }
+            },
+            "docVersionCreated": {
+                "name": "doc.version_created",
+                "title": "doc.version_created",
+                "summary": "A version snapshot was stored",
+                "payload": {
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "const": "doc.version_created"
+                        },
+                        "data": {
+                            "type": "object",
+                            "properties": {
+                                "document_id": {
+                                    "type": "string"
+                                },
+                                "version_id": {
+                                    "type": "string"
+                                },
+                                "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                        "auto",
+                                        "named",
+                                        "restore"
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "document_id",
+                                "version_id",
+                                "kind"
+                            ],
+                            "additionalProperties": false
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "data"
+                    ],
+                    "additionalProperties": false
+                }
+            },
+            "awareness": {
+                "name": "awareness",
+                "title": "awareness",
+                "summary": "Cursors and selections (client publish, never stored)",
+                "description": "A y-protocols awareness update for the sender's own client id. Local state is `{user: {name, color}, cursor?: {anchor, head}}` where `anchor`/`head` are Yjs relative positions (JSON) in the `default` fragment (y-prosemirror). On a new `client`, publish your own state so the peer learns about you. When leaving, publish an update that removes your state.",
+                "payload": {
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "const": "awareness"
+                        },
+                        "data": {
+                            "type": "object",
+                            "properties": {
+                                "update": {
+                                    "type": "string",
+                                    "description": "Base64 y-protocols awareness update (`encodeAwarenessUpdate(awareness, [clientID])`)"
+                                },
+                                "client": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991,
+                                    "description": "The sender's Yjs clientID"
+                                }
+                            },
+                            "required": [
+                                "update",
+                                "client"
+                            ],
+                            "additionalProperties": false
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "data"
+                    ],
+                    "additionalProperties": false
+                },
+                "x-client-publish": true
+            }
+        },
+        "securitySchemes": {
+            "ticket": {
+                "type": "httpApiKey",
+                "name": "Authorization",
+                "in": "header",
+                "description": "The realtime ticket from `POST /v1/realtime/ticket`. `connect_ticket` goes in the connect subprotocol header (`header-<base64url JSON {host, Authorization}>`); `ticket` goes in the `authorization` object of each subscribe and publish message."
+            }
+        }
+    }
+}
