@@ -23,7 +23,7 @@ public sealed partial class ShellViewModel : ViewModelBase
     private readonly LinkNavigator _links;
 
     public ShellViewModel(AppSession session, AuthClient auth, INavigationService navigation, IDialogService dialogs,
-        ILauncher launcher, Badges badges, LinkNavigator links)
+        ILauncher launcher, Badges badges, LinkNavigator links, IEnumerable<IAppStartup>? startups = null)
     {
         _session = session;
         _auth = auth;
@@ -43,6 +43,7 @@ public sealed partial class ShellViewModel : ViewModelBase
         _navigation.Navigated += (_, e) => SelectedPage = e.Page;
         Accounts = new ObservableCollection<AccountSession>(session.Sessions.Accounts);
         RefreshBanner();
+        foreach (var startup in startups ?? []) startup.Start();
     }
 
     public Badges Badges { get; }

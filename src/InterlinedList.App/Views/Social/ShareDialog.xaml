@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ContentDialog
+    x:Class="InterlinedList.App.Views.Social.ShareDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:social="using:InterlinedList.Presentation.Social"
+    Title="{x:Bind DialogTitle}"
+    CloseButtonText="Done"
+    DefaultButton="Close"
+    AutomationProperties.AutomationId="ShareDialog">
+    <ContentDialog.Resources>
+        <x:Double x:Key="ContentDialogMaxWidth">720</x:Double>
+    </ContentDialog.Resources>
+
+    <ScrollViewer MaxHeight="560" Width="640" VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="16" Padding="0,0,16,0">
+            <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AutomationId="ShareMyRole">
+                <Run Text="Your role:" />
+                <Run Text="{x:Bind ViewModel.MyRoleLabel, Mode=OneWay}" FontWeight="SemiBold" />
+                <Run Text="·" />
+                <Run Text="{x:Bind ViewModel.VisibilityLabel, Mode=OneWay}" />
+            </TextBlock>
+
+            <InfoBar IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}" Severity="Error" IsClosable="False"
+                     Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" AutomationProperties.AutomationId="ShareError" />
+            <InfoBar IsOpen="{x:Bind ViewModel.StatusMessage, Mode=OneWay, Converter={StaticResource NullToBool}}" Severity="Success"
+                     IsClosable="False" Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}" AutomationProperties.AutomationId="ShareStatus" />
+
+            <!-- Invite people -->
+            <StackPanel Spacing="8" Visibility="{x:Bind ViewModel.CanManage, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Text="Invite people" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="160" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox PlaceholderText="@handle or email address"
+                             Text="{x:Bind ViewModel.InviteText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="Handle or email" AutomationProperties.AutomationId="InviteText" />
+                    <ComboBox x:Name="InviteRoleBox" Grid.Column="1" HorizontalAlignment="Stretch" DisplayMemberPath="Label"
+                              ItemsSource="{x:Bind ViewModel.InviteRoleOptions, Mode=OneWay}" SelectionChanged="OnInviteRoleChanged"
+                              AutomationProperties.Name="Role" AutomationProperties.AutomationId="InviteRole" />
+                    <Button Grid.Column="2" Content="Invite" Style="{StaticResource AccentButtonStyle}"
+                            Command="{x:Bind ViewModel.InviteCommand}" AutomationProperties.AutomationId="Invite" />
+                </Grid>
+            </StackPanel>
+
+            <!-- People with access -->
+            <StackPanel Spacing="4" Visibility="{x:Bind ViewModel.CanManage, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Text="People with access" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <ItemsControl ItemsSource="{x:Bind ViewModel.Grants}" AutomationProperties.AutomationId="Grants">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="social:GrantItem">
+                            <Grid Padding="0,6" ColumnSpacing="8" AutomationProperties.Name="{x:Bind Name}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="160" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <PersonPicture Width="32" Height="32" DisplayName="{x:Bind Name}" />
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="{x:Bind Name}" />
+                                    <TextBlock Text="{x:Bind Handle}" Style="{StaticResource CaptionTextBlockStyle}"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                               Visibility="{x:Bind IsInherited, Converter={StaticResource BoolToVisibility}}">
+                                        <Run Text="From folder" /> <Run Text="{x:Bind InheritedFrom}" />
+                                    </TextBlock>
+                                </StackPanel>
+                                <ComboBox Grid.Column="2" HorizontalAlignment="Stretch" VerticalAlignment="Center" DisplayMemberPath="Label"
+                                          ItemsSource="{x:Bind RoleOptions}" IsEnabled="{x:Bind CanEdit}" Tag="{x:Bind}"
+                                          Loaded="OnGrantRoleLoaded" SelectionChanged="OnGrantRoleChanged"
+                                          AutomationProperties.Name="Role" AutomationProperties.AutomationId="GrantRole" />
+                                <Button Grid.Column="3" Tag="{x:Bind}" Click="OnRevokeGrantClick" IsEnabled="{x:Bind CanEdit}"
+                                        ToolTipService.ToolTip="Remove access" AutomationProperties.Name="Remove access"
+                                        AutomationProperties.AutomationId="RevokeGrant">
+                                    <FontIcon Glyph="&#xE711;" FontSize="12" />
+                                </Button>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <!-- Pending email invitations -->
+                <ItemsControl ItemsSource="{x:Bind ViewModel.Invites}" AutomationProperties.AutomationId="Invites">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="social:InviteItem">
+                            <Grid Padding="0,6" ColumnSpacing="8" AutomationProperties.Name="{x:Bind Email}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="{x:Bind Email}" />
+                                    <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}">
+                                        <Run Text="Invited ·" /> <Run Text="{x:Bind Description}" />
+                                    </TextBlock>
+                                </StackPanel>
+                                <Button Grid.Column="1" Content="Revoke" Tag="{x:Bind}" Click="OnRevokeInviteClick"
+                                        AutomationProperties.AutomationId="RevokeInvite" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+
+            <!-- Share links -->
+            <StackPanel Spacing="8" Visibility="{x:Bind ViewModel.CanCreateLinks, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Text="Share links" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <Grid ColumnSpacing="8" RowSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <ComboBox x:Name="LinkRoleBox" Header="Anyone with the link can" HorizontalAlignment="Stretch" DisplayMemberPath="Label"
+                              ItemsSource="{x:Bind ViewModel.LinkRoleOptions, Mode=OneWay}" SelectionChanged="OnLinkRoleChanged"
+                              AutomationProperties.AutomationId="LinkRole" />
+                    <ComboBox x:Name="LinkExpiryBox" Grid.Column="1" Header="Expires" HorizontalAlignment="Stretch" DisplayMemberPath="Label"
+                              ItemsSource="{x:Bind ViewModel.ExpiryOptions}" SelectionChanged="OnLinkExpiryChanged"
+                              AutomationProperties.AutomationId="LinkExpiry" />
+                    <CheckBox Grid.Row="1" Content="Require a password" IsChecked="{x:Bind ViewModel.UsePassword, Mode=TwoWay}"
+                              AutomationProperties.AutomationId="LinkUsePassword" />
+                    <PasswordBox Grid.Row="1" Grid.Column="1" PlaceholderText="At least 4 characters"
+                                 Password="{x:Bind ViewModel.LinkPassword, Mode=TwoWay}"
+                                 IsEnabled="{x:Bind ViewModel.UsePassword, Mode=OneWay}"
+                                 AutomationProperties.Name="Link password" AutomationProperties.AutomationId="LinkPassword" />
+                </Grid>
+                <Button Content="Create link" Command="{x:Bind ViewModel.CreateLinkCommand}" AutomationProperties.AutomationId="CreateLink" />
+
+                <!-- The token-bearing URL, shown once. -->
+                <Border Padding="12" CornerRadius="6" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource AccentFillColorDefaultBrush}" BorderThickness="1"
+                        Visibility="{x:Bind ViewModel.HasNewLink, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="Copy this link now. It won't be shown again." TextWrapping="Wrap" />
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox IsReadOnly="True" Text="{x:Bind ViewModel.NewLinkUrl, Mode=OneWay}"
+                                     AutomationProperties.Name="New share link" AutomationProperties.AutomationId="NewLinkUrl" />
+                            <Button Grid.Column="1" Content="Copy" Style="{StaticResource AccentButtonStyle}"
+                                    Command="{x:Bind ViewModel.CopyNewLinkCommand}" AutomationProperties.AutomationId="CopyNewLink" />
+                            <Button Grid.Column="2" Content="Done" Command="{x:Bind ViewModel.DismissNewLinkCommand}"
+                                    AutomationProperties.AutomationId="DismissNewLink" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <ItemsControl ItemsSource="{x:Bind ViewModel.Links}" AutomationProperties.AutomationId="Links">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="social:LinkItem">
+                            <Grid Padding="0,6" ColumnSpacing="8" AutomationProperties.Name="{x:Bind Description}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Glyph="&#xE71B;" FontSize="16" />
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="{x:Bind Description}" />
+                                    <TextBlock Text="{x:Bind CreatedText}" Style="{StaticResource CaptionTextBlockStyle}"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                </StackPanel>
+                                <Button Grid.Column="2" Content="Revoke" Tag="{x:Bind}" Click="OnRevokeLinkClick"
+                                        AutomationProperties.AutomationId="RevokeLink" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+
+            <!-- Watch -->
+            <StackPanel Spacing="8">
+                <TextBlock Text="Updates" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <ComboBox x:Name="WatchModeBox" MinWidth="180" DisplayMemberPath="Label" ItemsSource="{x:Bind ViewModel.WatchModeOptions}"
+                              SelectionChanged="OnWatchModeChanged" AutomationProperties.Name="How often"
+                              AutomationProperties.AutomationId="WatchMode" />
+                    <Button Content="{x:Bind ViewModel.WatchLabel, Mode=OneWay}" Command="{x:Bind ViewModel.ToggleWatchCommand}"
+                            AutomationProperties.AutomationId="Watch" />
+                </StackPanel>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</ContentDialog>

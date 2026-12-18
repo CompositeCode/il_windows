@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<local:BlogPageBase
+    x:Class="InterlinedList.App.Views.Social.BlogPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:InterlinedList.App.Views.Social"
+    xmlns:social="using:InterlinedList.Presentation.Social">
+    <Page.Resources>
+        <local:UrlToImageConverter x:Key="UrlToImage" />
+    </Page.Resources>
+
+    <Grid Margin="{StaticResource PageMargin}" RowSpacing="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Heading and sections -->
+        <StackPanel Spacing="8">
+            <TextBlock Text="{x:Bind ViewModel.Heading, Mode=OneWay}" Style="{StaticResource TitleTextBlockStyle}"
+                       AutomationProperties.HeadingLevel="Level1" AutomationProperties.AutomationId="BlogHeading" />
+            <SelectorBar x:Name="Sections" SelectionChanged="OnSectionChanged" AutomationProperties.AutomationId="BlogSections">
+                <SelectorBarItem x:Name="OfficialSection" Text="InterlinedList Blog" Tag="official" />
+                <SelectorBarItem x:Name="MemberSection" Text="Member blogs" Tag="member" />
+            </SelectorBar>
+        </StackPanel>
+
+        <!-- Member blog by handle -->
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8"
+                    Visibility="{x:Bind ViewModel.IsMember, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+            <TextBox Width="260" PlaceholderText="@handle" Header="Member's handle"
+                     Text="{x:Bind ViewModel.MemberHandle, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                     KeyDown="OnHandleKeyDown" AutomationProperties.AutomationId="MemberHandle" />
+            <Button Content="Open blog" VerticalAlignment="Bottom" Command="{x:Bind ViewModel.ShowMemberCommand}"
+                    AutomationProperties.AutomationId="OpenMemberBlog" />
+        </StackPanel>
+
+        <!-- Tag filter -->
+        <StackPanel Grid.Row="2" Spacing="6">
+            <StackPanel Orientation="Horizontal" Spacing="8"
+                        Visibility="{x:Bind ViewModel.HasTag, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock VerticalAlignment="Center">
+                    <Run Text="Tagged" />
+                    <Run Text="{x:Bind ViewModel.Tag, Mode=OneWay}" FontWeight="SemiBold" />
+                </TextBlock>
+                <Button Content="Clear tag" Command="{x:Bind ViewModel.ClearTagCommand}" AutomationProperties.AutomationId="ClearTag" />
+            </StackPanel>
+            <ScrollViewer HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Auto" VerticalScrollMode="Disabled"
+                          VerticalScrollBarVisibility="Disabled">
+                <ItemsControl ItemsSource="{x:Bind ViewModel.AvailableTags}" AutomationProperties.Name="Tags">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" Spacing="6" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                            <Button Content="{x:Bind}" Tag="{x:Bind}" Click="OnTagClick" Padding="10,2"
+                                    AutomationProperties.Name="{x:Bind}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </StackPanel>
+
+        <InfoBar Grid.Row="3" IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}" Severity="Error" IsClosable="False"
+                 Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" AutomationProperties.AutomationId="BlogError" />
+
+        <!-- Cards -->
+        <Grid Grid.Row="4">
+            <GridView ItemsSource="{x:Bind ViewModel.Posts}" IsItemClickEnabled="True" SelectionMode="None"
+                      ItemClick="OnPostClick" AutomationProperties.AutomationId="BlogPosts">
+                <GridView.ItemTemplate>
+                    <DataTemplate x:DataType="social:BlogCard">
+                        <StackPanel Width="300" Spacing="6" Padding="0,0,0,12" AutomationProperties.Name="{x:Bind Title}">
+                            <Border Height="160" CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}">
+                                <Image Source="{x:Bind HeroUrl, Converter={StaticResource UrlToImage}}" Stretch="UniformToFill"
+                                       AutomationProperties.Name="{x:Bind HeroAlt}" />
+                            </Border>
+                            <TextBlock Text="{x:Bind Title}" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" MaxLines="2" />
+                            <TextBlock Text="{x:Bind Excerpt}" TextWrapping="Wrap" MaxLines="3" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}">
+                                <Run Text="{x:Bind AuthorName}" />
+                                <Run Text="·" />
+                                <Run Text="{x:Bind DateText}" />
+                            </TextBlock>
+                            <TextBlock Text="{x:Bind TagsText}" Style="{StaticResource CaptionTextBlockStyle}"
+                                       Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </DataTemplate>
+                </GridView.ItemTemplate>
+            </GridView>
+            <TextBlock Text="No posts here yet." HorizontalAlignment="Center" VerticalAlignment="Center"
+                       Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+            <ProgressRing IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Grid>
+
+        <!-- Load more and subscribe -->
+        <Grid Grid.Row="5" ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Button Content="Load more" Command="{x:Bind ViewModel.LoadMoreCommand}" VerticalAlignment="Bottom"
+                    Visibility="{x:Bind ViewModel.HasMore, Mode=OneWay, Converter={StaticResource BoolToVisibility}}"
+                    AutomationProperties.AutomationId="BlogLoadMore" />
+            <StackPanel x:Name="SubscribePanel" Grid.Column="1" HorizontalAlignment="Right" Spacing="4">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBox Width="260" Header="Get new posts by email" PlaceholderText="you@example.com" InputScope="EmailSmtpAddress"
+                             Text="{x:Bind ViewModel.SubscribeEmail, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.AutomationId="SubscribeEmail" />
+                    <Button Content="Subscribe" VerticalAlignment="Bottom" Command="{x:Bind ViewModel.SubscribeCommand}"
+                            AutomationProperties.AutomationId="Subscribe" />
+                </StackPanel>
+                <TextBlock Text="{x:Bind ViewModel.SubscribeMessage, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</local:BlogPageBase>
